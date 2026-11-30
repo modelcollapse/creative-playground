@@ -1,5 +1,5 @@
 # Editable Max source
 
-Save the parent Max patch here as `sound-test.maxpat`. Build the RNBO patch inside its `rnbo~` object so the editable patch is embedded in the parent file.
+`sound-test.maxpat` contains the completed six-object RNBO patch embedded inside its `rnbo~` object. Open this file in Max, then double-click `rnbo~` to edit the oscillator, parameters, and two audio outputs.
 
-Use the six objects and connections in `../README.md`. If you save the RNBO subpatch separately, keep its `.rnbopat` file here too.
+After changing the RNBO patch, save this parent file and run Web Export into `../export/`, using the instructions in `../README.md`. The website runs the exported JSON; it does not load the `.maxpat` directly.

@@ -26,9 +26,9 @@ For the current test you can also double-click **index.html**. Use the local ser
 | ID | Project | Status |
 | --- | --- | --- |
 | 000 | Test | Interactive p5.js line sculpture. Move to bend it, click/tap to change colour, pause/play, and reset. |
-| 001 | Sound test | RNBO browser host ready; waiting for the Max Web Export. See [build/export instructions](projects/001-sound-test/README.md). |
+| 001 | Sound test | Working RNBO 1.4.6 tone with frequency and level controls. See [build/export instructions](projects/001-sound-test/README.md). |
 
-Project 001 is ready to load `projects/001-sound-test/export/patch.export.json`. Build and export the Max patch using its guide; no RNBO export is included yet. Processing (Java) sketches can be adapted for the browser with p5.js.
+Project 001 includes a real RNBO Web Export at `projects/001-sound-test/export/patch.export.json` and its editable Max patch at `projects/001-sound-test/source/sound-test.maxpat`. Its 220 Hz tone, frequency/level controls, and Stop/navigation cleanup have been verified in the browser. Processing (Java) sketches can be adapted for the browser with p5.js.
 
 ## Where things go
 

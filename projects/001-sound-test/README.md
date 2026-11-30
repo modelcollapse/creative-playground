@@ -1,6 +1,8 @@
 # 001 — RNBO sound test
 
-This page loads a real RNBO Web Export from `export/patch.export.json`. It will show **Waiting for your Max export** until that file exists. It does not substitute a browser oscillator.
+This project includes the editable patch in `source/sound-test.maxpat` and its real RNBO 1.4.6 Web Export in `export/patch.export.json`. The browser plays the exported RNBO oscillator. Its 220 Hz output, Frequency and Level controls, Stop, restart, and navigation cleanup have been verified.
+
+The steps below show how the patch was built and how to export it again. If the export is removed, the page shows **Waiting for Max export**.
 
 ## Build in Max
 
