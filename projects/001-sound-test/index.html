@@ -1,0 +1,53 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>001 — RNBO sound test</title>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script src="audio.js" defer></script>
+</head>
+<body>
+  <main>
+    <p class="eyebrow">FIRST SOUND / 001</p>
+    <h1>A first sound.</h1>
+    <p class="intro">A simple tone from your Max patch.</p>
+    <div class="status" role="status" aria-live="polite"><strong id="status-title">Checking for your export…</strong><p id="status-detail">The sound controls will be ready when your RNBO patch is loaded.</p></div>
+    <section class="parameters" aria-label="Sound controls">
+      <div class="parameter-heading"><label for="frequency">Frequency</label><output id="frequency-value" for="frequency">220 Hz</output></div>
+      <input id="frequency" type="range" min="50" max="2000" step="1" value="220" disabled>
+      <div class="parameter-heading"><label for="gain">Level</label><output id="gain-value" for="gain">0.05</output></div>
+      <input id="gain" type="range" min="0" max="0.2" step="0.001" value="0.05" disabled>
+    </section>
+    <div class="buttons"><button id="start" class="primary" type="button" disabled>Start sound</button><button id="stop" type="button" disabled>Stop</button><button id="reload" type="button">Reload export</button></div>
+    <p class="runtime">RNBO <span id="runtime-version">waiting for export</span></p>
+    <details>
+      <summary>Build and export in Max</summary>
+      <ol>
+        <li>Create a new Max patch and add <code>rnbo~</code>. Double-click it to open its patcher.</li>
+        <li>Inside RNBO, build the six-object patch below. Use the left outlet of each <code>param</code> and <code>cycle~</code>.</li>
+      </ol>
+      <pre aria-label="RNBO patch connections">[param frequency @min 50 @max 2000 @value 220]
+                  |
+              [cycle~]
+                  |
+               [*~] &lt;-- [param gain @min 0 @max 0.2 @value 0.05]
+                / \
+        [out~ 1] [out~ 2]</pre>
+      <p>The oscillator goes to the left inlet of <code>*~</code>; gain goes to its right inlet. Connect the result to both outputs.</p>
+      <ol start="3">
+        <li>Save the parent Max patch in this project's <code>source/</code> folder.</li>
+        <li>Inside the RNBO patcher, open its Export sidebar. Under <strong>Source Code</strong>, choose <strong>Web Export</strong>.</li>
+        <li>Set Output Directory to this project's <code>export/</code> folder and File Name to <code>patch.export.json</code>. Export.</li>
+        <li>Open the site with <code>Start.command</code>, select 001, then choose <strong>Reload export</strong> and <strong>Start sound</strong>.</li>
+      </ol>
+      <p class="path-label">Export folder</p>
+      <code class="path">/Users/bryanabdul/Documents/ChatGPT/Creative Playground/projects/001-sound-test/export</code>
+      <p>No samples are needed. Keep any generated license and dependency files beside the JSON. Internet access is used to load the matching RNBO runtime.</p>
+      <p><a href="https://rnbo.cycling74.com/learn/exporting-to-the-web-export-target" target="_blank" rel="noopener noreferrer">Cycling ’74's Web Export guide</a></p>
+    </details>
+    <noscript><p>Enable JavaScript to load the RNBO sound test.</p></noscript>
+  </main>
+</body>
+</html>

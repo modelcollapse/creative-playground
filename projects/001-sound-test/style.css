@@ -1,0 +1,31 @@
+* { box-sizing: border-box; }
+:root { color-scheme: dark; font-family: -apple-system, BlinkMacSystemFont, "Segoe UI", sans-serif; color: #eceeef; background: #111315; }
+body { margin: 0; }
+main { width: min(100%, 760px); padding: 38px 40px 42px; margin: 0 auto; }
+.eyebrow { margin: 0 0 38px; color: #a0a5a9; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 1px; }
+h1 { margin: 0; font-weight: 450; font-size: 40px; letter-spacing: -1.3px; }
+.intro { color: #afb3b7; font-size: 16px; line-height: 1.6; margin: 12px 0 28px; }
+.status { border-left: 2px solid #fc633a; padding: 2px 0 2px 16px; margin-bottom: 30px; }
+.status strong { font-size: 16px; font-weight: 500; }
+.status p { color: #afb3b7; font-size: 14px; line-height: 1.55; margin: 7px 0 0; }
+.parameter-heading { display: flex; justify-content: space-between; gap: 16px; font-size: 16px; }
+output { color: #afb3b7; font: 14px/1.5 ui-monospace, SFMono-Regular, Menlo, monospace; }
+input[type="range"] { display: block; width: 100%; min-height: 30px; margin: 12px 0 24px; accent-color: #fc633a; cursor: pointer; }
+input:disabled { opacity: 0.4; cursor: default; }
+.buttons { display: flex; flex-wrap: wrap; gap: 10px; }
+button { min-height: 44px; padding: 10px 16px; border: 1px solid #62676b; background: #171a1d; color: #eceeef; font: inherit; font-size: 14px; border-radius: 3px; cursor: pointer; }
+button:hover:enabled { background: #2b2e31; }
+button.primary { background: #fc633a; border-color: #fc633a; color: #111315; font-weight: 600; }
+button.primary:hover:enabled { background: #ff805e; }
+button:disabled { opacity: 0.4; cursor: default; }
+button:focus-visible, input:focus-visible, summary:focus-visible, a:focus-visible { outline: 2px solid #fc633a; outline-offset: 5px; }
+.runtime { color: #a0a5a9; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; margin: 22px 0 30px; }
+details { border-top: 1px solid #393d41; padding-top: 20px; color: #afb3b7; font-size: 14px; line-height: 1.65; }
+summary { cursor: pointer; color: #e4e6e8; font-size: 16px; }
+details ol { padding-left: 22px; } details li { margin: 12px 0; }
+code, pre { font: 13px/1.65 ui-monospace, SFMono-Regular, Menlo, monospace; }
+pre { overflow-x: auto; padding: 16px; background: #1c1f22; color: #e4e6e8; border-radius: 3px; }
+.path { display: block; overflow-wrap: anywhere; color: #e4e6e8; }
+.path-label { margin-bottom: 7px; }
+a { color: #e4e6e8; text-underline-offset: 3px; }
+@media (max-width: 500px) { main { padding: 26px 22px 30px; } .eyebrow { margin-bottom: 28px; } h1 { font-size: 32px; } button { padding: 10px 12px; } }

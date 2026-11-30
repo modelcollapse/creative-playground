@@ -9,6 +9,13 @@
       medium: "p5.js",
       path: "projects/000-test/index.html",
       description: "A first signal. Move to bend it. Click to change its colour."
+    },
+    {
+      id: "001",
+      title: "Sound test",
+      medium: "RNBO",
+      path: "projects/001-sound-test/index.html",
+      description: "A first sound. A Max patch, running in your browser."
     }
   ];
 

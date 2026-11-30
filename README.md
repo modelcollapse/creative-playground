@@ -26,8 +26,9 @@ For the current test you can also double-click **index.html**. Use the local ser
 | ID | Project | Status |
 | --- | --- | --- |
 | 000 | Test | Interactive p5.js line sculpture. Move to bend it, click/tap to change colour, pause/play, and reset. |
+| 001 | Sound test | RNBO browser host ready; waiting for the Max Web Export. See [build/export instructions](projects/001-sound-test/README.md). |
 
-RNBO is a future integration. No RNBO patch has been exported or connected yet. Processing (Java) sketches can be adapted for the browser with p5.js.
+Project 001 is ready to load `projects/001-sound-test/export/patch.export.json`. Build and export the Max patch using its guide; no RNBO export is included yet. Processing (Java) sketches can be adapted for the browser with p5.js.
 
 ## Where things go
 
@@ -40,21 +41,26 @@ projects/
     index.html          Self-contained experiment
     sketch.js           p5.js drawing and interactions
     style.css           Project styles
+  001-sound-test/
+    index.html          RNBO controls and Max walkthrough
+    audio.js            RNBO export loader and audio controls
+    source/             Editable Max patch
+    export/             RNBO Web Export and generated files
 vendor/                 Local p5.js library, version notes, and license
 scripts/serve.py         Local server
 Start.command           Double-click to launch
 AGENTS.md               Instructions that keep future work in this folder
 ```
 
-All future project source, patch files, assets, and exports belong here. There are no runtime CDN dependencies. Generated previews and logs are ignored by Git.
+All future project source, patch files, assets, and exports belong here. Project 000 works offline with the local p5.js library. Project 001 loads the RNBO runtime matching your export from Cycling ’74’s CDN and requires internet access. Generated previews and logs are ignored by Git.
 
-## Add project 001
+## Add the next project
 
-1. Create `projects/001-name/index.html` and keep that project's code and assets in its folder.
-2. Add an entry to the `projects` array in `app.js`, using `id: "001"` and its page path.
-3. Select it from the left menu. Its direct link will be `#001`.
+1. Create `projects/002-name/index.html` and keep that project's code and assets in its folder.
+2. Add an entry to the `projects` array in `app.js`, using `id: "002"` and its page path.
+3. Select it from the left menu. Its direct link will be `#002`.
 
-Each experiment runs in its own iframe. Switching projects unloads the previous page, keeping p5 globals and audio isolated. Use p5 instance mode inside each project. Future RNBO projects should keep both the editable patch and web export inside their project folder and require a click to start audio.
+Each experiment runs in its own iframe. Switching projects unloads the previous page, keeping p5 globals and audio isolated. Use p5 instance mode inside each project. RNBO projects should keep both the editable patch and web export inside their project folder and require a click to start audio.
 
 ## Save work to GitHub
 
