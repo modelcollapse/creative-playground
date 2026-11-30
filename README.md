@@ -6,6 +6,8 @@ One home for experiments in image, sound, and interaction.
 
 **Private GitHub:** https://github.com/modelcollapse/creative-playground
 
+**Online Site address:** https://bryan-creative-playground.bryanabdul.chatgpt.site (restricted to your ChatGPT account).
+
 ## Open it
 
 Double-click **Start.command** in this folder. It starts a local web server and opens the site in your browser. Keep that Terminal window open while using the site; press Control-C to stop it.
@@ -70,4 +72,10 @@ git commit -m "Describe the change"
 git push
 ```
 
-The repository is private. A public website has not been deployed.
+The repository is private. The hosted Site is also restricted to your ChatGPT account.
+
+## Online publishing
+
+Hosting identity lives in `.openai/hosting.json`. Run `python3 scripts/build-site.py` to prepare `dist/` with only browser assets. Editable Max patches, notes, preview tools, and Git files are excluded from the hosted output. Publish through the Sites workflow using this same checkout. Deployment archives stay in the ignored `outputs/` folder.
+
+After a new Max export, publish the updated site as well as saving the source to GitHub; GitHub pushes alone do not update the online Site.

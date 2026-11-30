@@ -1,0 +1,26 @@
+#!/usr/bin/env python3
+"""Copy only the browser runtime assets into dist for static hosting."""
+from pathlib import Path
+import shutil
+
+root = Path(__file__).resolve().parent.parent
+output = root / "dist"
+assets = [
+    "index.html", "styles.css", "app.js", "favicon.svg",
+    "vendor/p5.min.js", "vendor/p5-LICENSE.txt",
+    "projects/000-test/index.html", "projects/000-test/style.css", "projects/000-test/sketch.js",
+    "projects/001-sound-test/index.html", "projects/001-sound-test/style.css", "projects/001-sound-test/audio.js",
+    "projects/001-sound-test/export/patch.export.json",
+    "projects/001-sound-test/export/dependencies.json",
+    "projects/001-sound-test/export/patch.export.license",
+]
+for asset in assets:
+    if not (root / asset).is_file():
+        raise SystemExit(f"Missing site asset: {asset}")
+if output.exists():
+    shutil.rmtree(output)
+for asset in assets:
+    target = output / asset
+    target.parent.mkdir(parents=True, exist_ok=True)
+    shutil.copyfile(root / asset, target)
+print(f"Prepared {len(assets)} browser assets in {output}")
