@@ -3,12 +3,10 @@
 body { margin: 0; overflow: hidden; }
 #sketch { position: absolute; inset: 0; }
 canvas { display: block; touch-action: pan-y; }
-.sketch-label { position: absolute; top: 27px; left: 28px; pointer-events: none; color: #94989c; font: 12px ui-monospace, SFMono-Regular, Menlo, monospace; letter-spacing: 1px; }
-.controls { position: absolute; left: 28px; right: 28px; bottom: 24px; display: flex; justify-content: space-between; align-items: center; gap: 12px; flex-wrap: wrap; pointer-events: none; }
+.controls { position: absolute; left: 28px; right: 28px; bottom: 24px; display: flex; justify-content: flex-end; align-items: center; gap: 12px; flex-wrap: wrap; pointer-events: none; }
 .controls > div { display: flex; gap: 8px; pointer-events: auto; }
-.hint { font-size: 14px; color: #a5a8ab; }
 button { min-height: 40px; padding: 8px 13px; border: 1px solid #51555a; background: #171a1d; color: #eceeef; font: inherit; font-size: 14px; border-radius: 3px; cursor: pointer; }
 button:hover { background: #2b2e31; border-color: #83888d; }
 button:focus-visible { outline: 2px solid #fc633a; outline-offset: 3px; }
 #error, noscript p { position: absolute; top: 50%; left: 24px; right: 24px; text-align: center; font-size: 16px; }
-@media (max-width: 450px) { .controls { left: 18px; right: 18px; bottom: 18px; } .hint { max-width: 90px; line-height: 1.5; } .sketch-label { top: 20px; left: 18px; } }
+@media (max-width: 450px) { .controls { left: 18px; right: 18px; bottom: 18px; } }

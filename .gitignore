@@ -11,3 +11,4 @@ artifacts/
 !.env.example
 dist/
 outputs/
+projects/001-sound-test/export/dependencies.json

@@ -11,7 +11,6 @@ assets = [
     "projects/000-test/index.html", "projects/000-test/style.css", "projects/000-test/sketch.js",
     "projects/001-sound-test/index.html", "projects/001-sound-test/style.css", "projects/001-sound-test/audio.js",
     "projects/001-sound-test/export/patch.export.json",
-    "projects/001-sound-test/export/dependencies.json",
     "projects/001-sound-test/export/patch.export.license",
 ]
 for asset in assets:
