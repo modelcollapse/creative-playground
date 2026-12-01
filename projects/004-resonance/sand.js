@@ -10,7 +10,8 @@
       this.maxCount = Math.max(1, Math.min(20000, Math.round(maxCount)));
       this.count = 0;
       this.seed = seed | 0;
-      for (const key of ["x", "y", "z", "vx", "vy", "vz", "radius", "inverseMass", "localEnergy"]) this[key] = new Float32Array(this.maxCount);
+      for (const key of ["x", "y", "z", "vx", "vy", "vz", "radius", "baseRadius", "inverseMass", "localEnergy"]) this[key] = new Float32Array(this.maxCount);
+      this.grainSize = 1;
       this.gridSize = 224;
       this.cellWidth = 1 / this.gridSize;
       this.head = new Int32Array(this.gridSize * this.gridSize);
@@ -48,7 +49,8 @@
     }
 
     spawn(i) {
-      const r = 0.00145 + this.random() * 0.00075;
+      const baseRadius = 0.00145 + this.random() * 0.00075;
+      const r = baseRadius * this.grainSize;
       const grid = this.gridSize;
       let x = 0, y = 0, cx = 0, cy = 0;
       // Rejection uses the same local grid, so added grains do not reset or
@@ -75,12 +77,38 @@
       this.x[i] = x; this.y[i] = y; this.z[i] = 0;
       this.vx[i] = 0; this.vy[i] = 0; this.vz[i] = 0;
       this.radius[i] = r;
+      this.baseRadius[i] = baseRadius;
       this.inverseMass[i] = Math.pow(0.0018 / r, 3);
       this.localEnergy[i] = 0;
       this.sleeping[i] = 1; this.supported[i] = 1; this.quietTime[i] = 0;
       const cell = cy * grid + cx;
       this.next[i] = this.head[cell];
       this.head[cell] = i;
+    }
+
+    setSize(value) {
+      const size = clamp(Number(value) || 1, 0.5, 4);
+      if (size === this.grainSize) return;
+      this.grainSize = size;
+      // One-cell neighbors cover the largest possible pair at every size.
+      this.gridSize = Math.max(1, Math.floor(224 / size));
+      this.cellWidth = 1 / this.gridSize;
+      this.head = new Int32Array(this.gridSize * this.gridSize);
+      this.head.fill(-1);
+      for (let i = 0; i < this.count; i++) {
+        const radius = this.baseRadius[i] * size;
+        this.radius[i] = radius;
+        this.inverseMass[i] = Math.pow(0.0018 / radius, 3);
+        this.sleeping[i] = 0; this.supported[i] = 0; this.quietTime[i] = 0;
+        this.walls(i);
+      }
+      // Enlarged neighbors separate locally instead of scattering the layer.
+      // The regular fixed-step solver then lets displaced grains settle.
+      for (let pass = 0; pass < 4 && this.count; pass++) {
+        this.resolveContacts(0.35);
+        for (let i = 0; i < this.count; i++) this.walls(i);
+      }
+      this.moving = this.count > 0;
     }
 
     setCount(value) {
@@ -200,6 +228,9 @@
       const rollingFriction = (0.34 + damping * 0.45) * gravity * dt;
       const airDrag = Math.exp(-dt * 0.12);
       const frequencyScale = clamp(Math.sqrt((Number(state?.frequency) || 220) / 220), 0.65, 1.35);
+      // Bound travel before integration so even the smallest pair cannot pass
+      // completely through each other between collision searches.
+      const maxSpeed = Math.min(0.25 * Math.min(1, this.grainSize), 0.00232 * this.grainSize / dt);
       let impacts = 0;
       this.supported.fill(0, 0, this.count);
       for (let i = 0; i < this.count; i++) {
@@ -234,6 +265,8 @@
           this.vz[i] -= gravity * dt;
           this.vx[i] *= airDrag; this.vy[i] *= airDrag;
         }
+        const speed = Math.hypot(this.vx[i], this.vy[i]);
+        if (speed > maxSpeed) { this.vx[i] *= maxSpeed / speed; this.vy[i] *= maxSpeed / speed; }
         this.x[i] += this.vx[i] * dt;
         this.y[i] += this.vy[i] * dt;
         this.z[i] += this.vz[i] * dt;
@@ -254,8 +287,6 @@
           }
           impacts++;
         }
-        const speed = Math.hypot(this.vx[i], this.vy[i]);
-        if (speed > 0.25) { this.vx[i] *= 0.25 / speed; this.vy[i] *= 0.25 / speed; }
         this.walls(i);
       }
       this.resolveContacts(damping);
@@ -300,7 +331,7 @@
         if (this.sleeping[i]) sleeping++;
       }
       const divisor = this.count || 1;
-      return { count: this.count, moving: this.moving, stepCount: this.stepCount,
+      return { count: this.count, grainSize: this.grainSize, moving: this.moving, stepCount: this.stepCount,
         collisionCount: this.collisionCount, plateImpactCount: this.plateImpactCount,
         lastCollisionCount: this.lastCollisionCount, lastPlateImpactCount: this.lastPlateImpactCount,
         pairChecks: this.pairChecks, maxOverlap: this.maxOverlap,

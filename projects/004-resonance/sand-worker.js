@@ -53,6 +53,7 @@ self.onmessage = ({ data }) => {
     field = new ResonanceField(data.mobile ? 60 : 80);
     field.update(state, 1 / 30, true);
     sand = new ResonanceSand({ maxCount: 20000, seed: 104729 });
+    sand.setSize(state.grainSize || 1);
     sand.setCount(state.grainCount);
     for (let index = 0; index < 3; index++) buffers.push(new ArrayBuffer(20000 * 4 * 4));
     sendFrame(0, 0);
@@ -60,6 +61,8 @@ self.onmessage = ({ data }) => {
   } else if (data.type === "state" && sand) {
     state = data.state;
     stateVersion = data.version;
+    if (state.grainCount < sand.count) sand.setCount(state.grainCount);
+    sand.setSize(state.grainSize || 1);
     if (state.grainCount !== sand.count) sand.setCount(state.grainCount);
     if (!sand.moving && field.activity === 0 && !state.playing) field.update(state, 1 / 30, true);
     if (state.reducedMotion) {

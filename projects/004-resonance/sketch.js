@@ -24,7 +24,7 @@
   function physicsState() {
     const s = state();
     return { frequency: s.frequency, damping: s.damping, drive: s.drive,
-      playing: s.playing && !reducedMotion.matches, reducedMotion: reducedMotion.matches, grainCount: s.grainCount,
+      playing: s.playing && !reducedMotion.matches, reducedMotion: reducedMotion.matches, grainCount: s.grainCount, grainSize: s.grainSize,
       exciter: { x: s.exciter.x, y: s.exciter.y } };
   }
   function recycle(packet) {
@@ -35,7 +35,8 @@
     const now = performance.now();
     if (arrival) frameInterval = clamp(now - arrival, 16, 100);
     recycle(previous);
-    previous = current;
+    if (current && latestStats.grainSize !== data.stats.grainSize) { recycle(current); previous = null; }
+    else previous = current;
     current = { buffer: data.buffer, points: new Float32Array(data.buffer), count: data.count };
     latestStats = data.stats;
     arrival = now;
@@ -51,6 +52,7 @@
     worker?.terminate(); worker = null;
     previous = current = null;
     fallback = new ResonanceSand({ maxCount: 20000, seed: 104729 });
+    fallback.setSize(state().grainSize);
     fallback.setCount(state().grainCount);
     snapshotFallback();
     lastTime = 0;
@@ -74,7 +76,12 @@
     lastPayload = serialized;
     version++;
     if (worker) worker.postMessage({ type: "state", state: settings, version });
-    if (fallback) { fallback.setCount(settings.grainCount); snapshotFallback(); }
+    if (fallback) {
+      if (settings.grainCount < fallback.count) fallback.setCount(settings.grainCount);
+      fallback.setSize(settings.grainSize);
+      fallback.setCount(settings.grainCount);
+      snapshotFallback();
+    }
   }
   function resize() {
     const bounds = host.getBoundingClientRect();

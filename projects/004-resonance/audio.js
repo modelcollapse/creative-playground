@@ -1,11 +1,11 @@
 (() => {
   "use strict";
   const ui = Object.fromEntries([
-    "start", "stop", "sweep", "reset", "status", "error", "view", "frequency", "drive", "damping", "gain", "grains",
+    "start", "stop", "sweep", "reset", "status", "error", "view", "frequency", "drive", "damping", "gain", "grains", "grain-size", "grain-size-value", "grain-limit",
     "frequency-value", "drive-value", "damping-value", "gain-value", "grains-value", "exciter-position"
   ].map(id => [id, document.getElementById(id)]));
   const state = window.Resonance = {
-    frequency: 220, drive: 0.5, damping: 0.35, level: 0.035,
+    frequency: 220, drive: 0.5, damping: 0.35, level: 0.035, grainSize: 1,
     grainCount: matchMedia("(pointer: coarse)").matches || innerWidth < 520 ? 5000 : 12000,
     exciter: { x: 0.37, y: 0.43 }, view: "both", playing: false,
     frozen: false, sweeping: false, audio: null
@@ -27,6 +27,9 @@
     ui.error.textContent = error;
     ui.error.hidden = !error;
   }
+  function grainLimit() {
+    return Math.floor(Math.min(20000, 20000 / (state.grainSize * state.grainSize)) / 500) * 500;
+  }
   function sync() {
     ui.start.disabled = !active || !prepared || Boolean(session);
     ui.stop.disabled = !active || !session;
@@ -38,8 +41,13 @@
     ui["drive-value"].textContent = `${Math.round(state.drive * 100)}%`;
     ui["damping-value"].textContent = `${Math.round(state.damping * 100)}%`;
     ui["gain-value"].textContent = `${Math.round(state.level / 0.12 * 100)}%`;
+    ui.grains.max = grainLimit();
     ui.grains.value = state.grainCount;
     ui["grains-value"].textContent = state.grainCount.toLocaleString("en-US");
+    ui["grain-size"].value = state.grainSize;
+    ui["grain-size-value"].textContent = `${state.grainSize.toFixed(1)}×`;
+    ui["grain-limit"].hidden = grainLimit() === 20000;
+    ui["grain-limit"].textContent = `Max ${grainLimit().toLocaleString("en-US")} at this size`;
   }
   state.setExciter = (x, y) => {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
@@ -209,7 +217,12 @@
     });
   }
   ui.grains.addEventListener("input", () => {
-    state.grainCount = Math.max(0, Math.min(20000, Math.round(Number(ui.grains.value) / 500) * 500));
+    state.grainCount = Math.max(0, Math.min(grainLimit(), Math.round(Number(ui.grains.value) / 500) * 500));
+    sync(); changed();
+  });
+  ui["grain-size"].addEventListener("input", () => {
+    state.grainSize = Math.max(0.5, Math.min(4, Number(ui["grain-size"].value)));
+    state.grainCount = Math.min(state.grainCount, grainLimit());
     sync(); changed();
   });
   ui.view.addEventListener("change", () => { state.view = ui.view.value; changed(); });
