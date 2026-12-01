@@ -1,8 +1,8 @@
 # Creative Playground
 
 - Folder: `/Users/bryanabdul/Documents/ChatGPT/Creative Playground`
-- GitHub: https://github.com/modelcollapse/creative-playground (private)
-- Website: https://bryan-creative-playground.bryanabdul.chatgpt.site (private)
+- GitHub: https://github.com/modelcollapse/creative-playground (public)
+- Website: https://modelcollapse.github.io/creative-playground/
 
 Double-click `Start.command` to run locally. Select a project from the left menu.
 
@@ -13,6 +13,6 @@ After editing the Max patch, use **RNBO → Web Export** into `projects/001-soun
 
 Add future numbered projects under `projects/` and register them in `app.js`.
 
-`python3 scripts/build-site.py` prepares the browser assets for Sites publishing. Hosting configuration is in `.openai/hosting.json`. Keep build outputs out of Git; push source updates to GitHub and publish through the existing Sites project.
+`python3 scripts/build-site.py` prepares the browser assets. GitHub Pages publishes them automatically on each push to `main`, using `.github/workflows/pages.yml`. Keep build outputs out of Git.
 
 p5.js 1.11.11 is vendored unmodified from npm. Keep its LGPL license and the generated RNBO export license.
