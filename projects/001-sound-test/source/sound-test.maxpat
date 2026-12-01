@@ -61,7 +61,7 @@
                                     "outlettype": [ "signal" ],
                                     "patching_rect": [ 95.0, 295.0, 30.0, 23.0 ],
                                     "rnbo_classname": "*~",
-                                    "rnbo_serial": 2,
+                                    "rnbo_serial": 1,
                                     "rnbo_uniqueid": "*~_obj-4",
                                     "text": "*~"
                                 }
@@ -90,7 +90,7 @@
                                         "displayname": "",
                                         "enum": ""
                                     },
-                                    "rnbo_serial": 2,
+                                    "rnbo_serial": 1,
                                     "rnbo_uniqueid": "frequency",
                                     "rnboinfo": {
                                         "needsInstanceInfo": 1,
@@ -499,7 +499,7 @@
                                         "buffername": "RNBODefaultSinus",
                                         "index": "freq"
                                     },
-                                    "rnbo_serial": 2,
+                                    "rnbo_serial": 1,
                                     "rnbo_uniqueid": "cycle~_obj-2",
                                     "text": "cycle~"
                                 }
@@ -528,7 +528,7 @@
                                         "displayname": "",
                                         "enum": ""
                                     },
-                                    "rnbo_serial": 3,
+                                    "rnbo_serial": 2,
                                     "rnbo_uniqueid": "gain",
                                     "rnboinfo": {
                                         "needsInstanceInfo": 1,
@@ -1202,7 +1202,7 @@
                                     "origin": "bcb746df-ece5-11f1-86df-e26773d5b48c",
                                     "type": "rnbo",
                                     "subtype": "",
-                                    "embed": 0,
+                                    "embed": 1,
                                     "snapshot": {
                                         "gain": {
                                             "value": 0.05
@@ -1214,10 +1214,10 @@
                                     },
                                     "fileref": {
                                         "name": "untitled",
-                                        "filename": "untitled.maxsnap",
+                                        "filename": "untitled_20261201.maxsnap",
                                         "filepath": "~/Documents/Max 9/Snapshots",
                                         "filepos": -1,
-                                        "snapshotfileid": "d6114b19ef3f62ac77385e918ab718a6"
+                                        "snapshotfileid": "d8ab7f712ee4a0dfe65be19579a32124"
                                     }
                                 }
                             ]

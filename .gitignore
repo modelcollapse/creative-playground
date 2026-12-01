@@ -12,3 +12,4 @@ artifacts/
 dist/
 outputs/
 projects/001-sound-test/export/dependencies.json
+projects/002-sound-lines/dependencies.json
