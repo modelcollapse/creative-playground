@@ -159,5 +159,5 @@
       };
     }
   }
-  window.ResonanceField = ResonanceField;
+  globalThis.ResonanceField = ResonanceField;
 })();

@@ -23,6 +23,7 @@ assets = [
     "projects/003-relationships/patch.export.license",
     "projects/004-resonance/index.html", "projects/004-resonance/style.css",
     "projects/004-resonance/audio.js", "projects/004-resonance/field.js", "projects/004-resonance/sketch.js",
+    "projects/004-resonance/sand.js", "projects/004-resonance/sand-worker.js",
     "projects/004-resonance/patch.export.json", "projects/004-resonance/patch.export.license",
 ]
 for asset in assets:

@@ -1,236 +1,218 @@
 (() => {
   "use strict";
+  const scriptURL = new URL(document.currentScript.src);
   const host = document.getElementById("sketch");
   const canvas = document.getElementById("field");
-  const context = canvas?.getContext("2d", { alpha: false });
-  if (!host || !context || !window.ResonanceField) {
-    const error = document.getElementById("visual-error");
-    if (error) error.hidden = false;
-    return;
-  }
-  const state = () => window.Resonance;
+  const context = canvas.getContext("2d", { alpha: false });
   const reducedMotion = matchMedia("(prefers-reduced-motion: reduce)");
   const coarse = matchMedia("(pointer: coarse)");
+  const state = () => window.Resonance;
   const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
-  const field = new window.ResonanceField(coarse.matches ? 60 : 80);
-  const sample = {};
-  let width = 1, height = 1, plate = { x: 0, y: 0, side: 1 };
-  let grains = [];
-  let phase = 0.65, lastTime = 0, frame = 0, previousPaint = 0;
-  let dirty = true, initialized = false, hidden = document.hidden;
-  let seed = 104729;
+  const field = new ResonanceField(coarse.matches ? 60 : 80);
+  const reference = document.createElement("canvas");
+  const referenceContext = reference.getContext("2d", { alpha: false });
+  const colors = ["#efd1a9", "#d8a16e", "#ffe2b8", "#b98254"];
+  let worker = null, fallback = null, fallbackAccumulator = 0;
+  let width = 1, height = 1, ratio = 1;
+  const plate = { x: 0, y: 0, side: 1 };
+  let current = null, previous = null, arrival = 0, frameInterval = 1000 / 30;
+  let latestStats = {}, version = 0, lastPayload = "";
+  let frame = 0, lastTime = 0, lastPaint = 0, paintCount = 0, referencePaintCount = 0;
+  let dirty = true, referenceDirty = true, hidden = document.hidden, disposed = false;
   let dragging = false, pointerStart = null;
-  let paintCount = 0;
-  let parameterKey = "";
-  const displacement = new Float32Array(field.real.length);
-  const grainColors = ["#f1c8a0", "#d99766", "#ffd9b1", "#bc794f"];
-  const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; return (seed >>> 0) / 4294967296; };
 
-  function requestedGrainCount() {
-    const value = Number(state().grainCount);
-    const fallback = coarse.matches || width < 520 ? 5000 : 12000;
-    return clamp(Math.round((Number.isFinite(value) ? value : fallback) / 500) * 500, 0, 20000);
+  function physicsState() {
+    const s = state();
+    return { frequency: s.frequency, damping: s.damping, drive: s.drive,
+      playing: s.playing && !reducedMotion.matches, reducedMotion: reducedMotion.matches, grainCount: s.grainCount,
+      exciter: { x: s.exciter.x, y: s.exciter.y } };
   }
-  function newGrain(index) {
-    return { x: 0.012 + random() * 0.976, y: 0.012 + random() * 0.976, vx: 0, vy: 0,
-      phase: random() * Math.PI * 2, speed: 7 + random() * 8, color: index % 4, size: 0.55 + random() * 0.6 };
+  function recycle(packet) {
+    if (worker && packet?.buffer?.byteLength) worker.postMessage({ type: "recycle", buffer: packet.buffer }, [packet.buffer]);
   }
-  function createGrains() {
-    grains = Array.from({ length: requestedGrainCount() }, (_, index) => newGrain(index));
+  function accept(data) {
+    if (disposed) return;
+    const now = performance.now();
+    if (arrival) frameInterval = clamp(now - arrival, 16, 100);
+    recycle(previous);
+    previous = current;
+    current = { buffer: data.buffer, points: new Float32Array(data.buffer), count: data.count };
+    latestStats = data.stats;
+    arrival = now;
+    if (state().view !== "lines") dirty = true;
   }
-  function syncGrainCount() {
-    const count = requestedGrainCount();
-    if (count < grains.length) grains.length = count;
-    while (grains.length < count) grains.push(newGrain(grains.length));
+  function snapshotFallback(physicsMs = 0) {
+    const buffer = new ArrayBuffer(fallback.count * 4 * 4);
+    fallback.writePositions(new Float32Array(buffer));
+    accept({ buffer, count: fallback.count, stats: { ...field.diagnostics(), ...fallback.diagnostics(field), physicsMs } });
   }
-
+  function startFallback() {
+    if (disposed || fallback) return;
+    worker?.terminate(); worker = null;
+    previous = current = null;
+    fallback = new ResonanceSand({ maxCount: 20000, seed: 104729 });
+    fallback.setCount(state().grainCount);
+    snapshotFallback();
+    lastTime = 0;
+    dirty = true;
+  }
+  function startPhysics() {
+    try {
+      const url = new URL(`sand-worker.js${scriptURL.search}`, scriptURL);
+      worker = new Worker(url);
+      worker.onmessage = ({ data }) => { if (data.type === "frame") accept(data); };
+      worker.onerror = (event) => { event.preventDefault(); startFallback(); };
+      const settings = physicsState();
+      lastPayload = JSON.stringify(settings);
+      worker.postMessage({ type: "init", mobile: coarse.matches, state: settings, version: ++version });
+    } catch { startFallback(); }
+  }
+  function syncPhysics() {
+    const settings = physicsState();
+    const serialized = JSON.stringify(settings);
+    if (serialized === lastPayload) return;
+    lastPayload = serialized;
+    version++;
+    if (worker) worker.postMessage({ type: "state", state: settings, version });
+    if (fallback) { fallback.setCount(settings.grainCount); snapshotFallback(); }
+  }
   function resize() {
     const bounds = host.getBoundingClientRect();
     width = Math.max(1, Math.round(bounds.width));
     height = Math.max(1, Math.round(bounds.height));
-    const ratio = Math.min(devicePixelRatio || 1, 2);
-    canvas.width = Math.round(width * ratio);
-    canvas.height = Math.round(height * ratio);
+    ratio = Math.min(devicePixelRatio || 1, coarse.matches ? 1.5 : 2);
+    canvas.width = reference.width = Math.round(width * ratio);
+    canvas.height = reference.height = Math.round(height * ratio);
     context.setTransform(ratio, 0, 0, ratio, 0, 0);
+    referenceContext.setTransform(ratio, 0, 0, ratio, 0, 0);
     const margin = width < 520 ? 17 : 29;
     plate.side = Math.max(1, Math.min(width, height) - margin * 2);
     plate.x = (width - plate.side) / 2;
     plate.y = (height - plate.side) / 2;
-    if (!grains.length) createGrains();
-    dirty = true;
+    dirty = referenceDirty = true;
   }
-
-  function moveGrains(dt, activity) {
-    const damping = clamp(Number(state().damping) || 0, 0, 1);
-    const drag = Math.exp(-dt * (4 + damping * 8));
-    // An illustrative grain transport rule: energy-gradient drift plus local
-    // agitation. It reveals low-motion regions, rather than solving collisions
-    // or claiming a calibrated granular-material simulation.
-    for (const grain of grains) {
-      field.sample(grain.x, grain.y, sample);
-      const gradient = Math.hypot(sample.gradientX, sample.gradientY);
-      const forceScale = activity * 2.6 / (0.45 + gradient);
-      const agitation = (0.045 + Math.sqrt(sample.energy) * 0.12) * activity;
-      const clock = phase * grain.speed + grain.phase;
-      grain.vx = (grain.vx - sample.gradientX * forceScale * dt + Math.cos(clock) * agitation * dt) * drag;
-      grain.vy = (grain.vy - sample.gradientY * forceScale * dt + Math.sin(clock * 1.17) * agitation * dt) * drag;
-      const speed = Math.hypot(grain.vx, grain.vy);
-      if (speed > 0.3) { grain.vx *= 0.3 / speed; grain.vy *= 0.3 / speed; }
-      grain.x += grain.vx * dt;
-      grain.y += grain.vy * dt;
-      // Reflect overshoot rather than clamping grains onto an identical rim.
-      if (grain.x < 0.009) { grain.x = 0.018 - grain.x; grain.vx = Math.abs(grain.vx) * 0.25; }
-      else if (grain.x > 0.991) { grain.x = 1.982 - grain.x; grain.vx = -Math.abs(grain.vx) * 0.25; }
-      if (grain.y < 0.009) { grain.y = 0.018 - grain.y; grain.vy = Math.abs(grain.vy) * 0.25; }
-      else if (grain.y > 0.991) { grain.y = 1.982 - grain.y; grain.vy = -Math.abs(grain.vy) * 0.25; }
-    }
-  }
-
-  function preview() {
-    // Silent parameter edits update the field only. Grains retain their positions;
-    // pattern formation happens under excitation rather than a hidden warm-up.
-    field.update(state(), 0.033, true);
-    dirty = true;
-  }
-
-  function contours(values, level, color, lineWidth) {
-    const size = field.size;
-    const cells = field.cells;
-    const scale = plate.side / cells;
-    context.beginPath();
-    const crossing = (v1, v2, x1, y1, x2, y2) => {
-      const t = clamp((level - v1) / (v2 - v1 || 1e-12), 0, 1);
-      return [plate.x + (x1 + (x2 - x1) * t) * scale, plate.y + (y1 + (y2 - y1) * t) * scale];
-    };
-    const segment = (a, b) => { context.moveTo(a[0], a[1]); context.lineTo(b[0], b[1]); };
+  function contourPath(values, level) {
+    const path = new Path2D();
+    const size = field.size, cells = field.cells, scale = plate.side / cells;
     for (let y = 0; y < cells; y++) {
       for (let x = 0; x < cells; x++) {
         const index = y * size + x;
         const a = values[index], b = values[index + 1], c = values[index + size + 1], d = values[index + size];
-        const aboveA = a >= level, aboveB = b >= level, aboveC = c >= level, aboveD = d >= level;
-        if (aboveA === aboveB && aboveA === aboveC && aboveA === aboveD) continue;
-        const edges = [];
-        if (aboveA !== aboveB) edges.push(crossing(a, b, x, y, x + 1, y));
-        if (aboveB !== aboveC) edges.push(crossing(b, c, x + 1, y, x + 1, y + 1));
-        if (aboveC !== aboveD) edges.push(crossing(c, d, x + 1, y + 1, x, y + 1));
-        if (aboveD !== aboveA) edges.push(crossing(d, a, x, y + 1, x, y));
-        if (edges.length === 2) segment(edges[0], edges[1]);
-        else if (edges.length === 4) {
-          if (((a + b + c + d) * 0.25 >= level) === aboveA) { segment(edges[0], edges[1]); segment(edges[2], edges[3]); }
-          else { segment(edges[0], edges[3]); segment(edges[1], edges[2]); }
+        const aa = a >= level, bb = b >= level, cc = c >= level, dd = d >= level;
+        if (aa === bb && aa === cc && aa === dd) continue;
+        const points = [];
+        const cross = (v1, v2, x1, y1, x2, y2) => {
+          const t = clamp((level - v1) / (v2 - v1 || 1e-12), 0, 1);
+          points.push([plate.x + (x1 + (x2 - x1) * t) * scale, plate.y + (y1 + (y2 - y1) * t) * scale]);
+        };
+        if (aa !== bb) cross(a, b, x, y, x + 1, y);
+        if (bb !== cc) cross(b, c, x + 1, y, x + 1, y + 1);
+        if (cc !== dd) cross(c, d, x + 1, y + 1, x, y + 1);
+        if (dd !== aa) cross(d, a, x, y + 1, x, y);
+        const segment = (i, j) => { path.moveTo(...points[i]); path.lineTo(...points[j]); };
+        if (points.length === 2) segment(0, 1);
+        else if (points.length === 4) {
+          if (((a + b + c + d) * 0.25 >= level) === aa) { segment(0, 1); segment(2, 3); }
+          else { segment(0, 3); segment(1, 2); }
         }
       }
     }
-    context.strokeStyle = color;
-    context.lineWidth = lineWidth;
-    context.stroke();
+    return path;
   }
-
-  function paint() {
-    context.fillStyle = "#111315";
-    context.fillRect(0, 0, width, height);
-    const centerX = plate.x + plate.side * 0.5;
-    const centerY = plate.y + plate.side * 0.5;
-    const glow = context.createRadialGradient(centerX, centerY, 0, centerX, centerY, plate.side * 0.8);
-    glow.addColorStop(0, "#201b18");
-    glow.addColorStop(1, "#111315");
-    context.fillStyle = glow;
-    context.fillRect(plate.x, plate.y, plate.side, plate.side);
-    context.strokeStyle = "#534339";
-    context.lineWidth = 1;
-    context.strokeRect(plate.x, plate.y, plate.side, plate.side);
-    context.save();
-    context.beginPath();
-    context.rect(plate.x, plate.y, plate.side, plate.side);
-    context.clip();
-    const current = state();
-    const active = field.activity;
-    if (current.view !== "grains") {
-      // These stable energy contours are shared with the grain transport field.
-      for (const [level, alpha] of [[0.003, 0.65], [0.009, 0.5], [0.022, 0.35], [0.045, 0.26], [0.085, 0.2], [0.15, 0.16]]) {
-        contours(field.energy, level, `rgba(255,177,112,${alpha})`, level < 0.01 ? 1 : 0.8);
-      }
-      const cos = Math.cos(phase), sin = Math.sin(phase);
-      for (let index = 0; index < displacement.length; index++) displacement[index] = (field.real[index] * cos - field.imaginary[index] * sin);
-      const levels = [-0.72, -0.62, -0.52, -0.43, -0.35, -0.27, -0.2, -0.13, -0.065, 0, 0.065, 0.13, 0.2, 0.27, 0.35, 0.43, 0.52, 0.62, 0.72];
+  function drawReference() {
+    const c = referenceContext;
+    c.fillStyle = "#111315"; c.fillRect(0, 0, width, height);
+    const glow = c.createRadialGradient(plate.x + plate.side / 2, plate.y + plate.side / 2, 0, plate.x + plate.side / 2, plate.y + plate.side / 2, plate.side * 0.8);
+    glow.addColorStop(0, "#201c18"); glow.addColorStop(1, "#111315");
+    c.fillStyle = glow; c.fillRect(plate.x, plate.y, plate.side, plate.side);
+    c.strokeStyle = "#534339"; c.lineWidth = 1; c.strokeRect(plate.x, plate.y, plate.side, plate.side);
+    if (state().view !== "grains") {
+      const levels = [0.001, 0.003, 0.007, 0.014, 0.025, 0.04, 0.06, 0.085, 0.115, 0.15, 0.19, 0.24, 0.3];
       for (const level of levels) {
-        const alpha = level === 0 ? 0.8 : 0.27 + active * 0.45;
-        contours(displacement, level, `rgba(246,148,91,${alpha})`, level === 0 ? 1.3 : 0.85);
+        c.strokeStyle = `rgba(244,161,99,${level < 0.01 ? 0.56 : 0.27})`;
+        c.lineWidth = level < 0.01 ? 0.9 : 0.7;
+        c.stroke(contourPath(field.energy, level));
       }
     }
-    if (current.view !== "lines") {
-      for (let color = 0; color < grainColors.length; color++) {
-        context.fillStyle = grainColors[color];
-        context.globalAlpha = color === 3 ? 0.7 : 0.95;
+    referenceDirty = false;
+    referencePaintCount++;
+  }
+  function paint(now) {
+    if (referenceDirty) drawReference();
+    context.drawImage(reference, 0, 0, width, height);
+    const showGrains = state().view !== "lines" && current;
+    if (showGrains) {
+      const points = current.points;
+      const old = previous?.count === current.count ? previous.points : points;
+      const blend = latestStats.moving ? clamp((now - arrival) / frameInterval, 0, 1) : 1;
+      context.save();
+      context.beginPath(); context.rect(plate.x, plate.y - plate.side * 0.05, plate.side, plate.side * 1.05); context.clip();
+      // A grain's bottom lift is visible as separation from its shadow on the plate.
+      context.fillStyle = "rgba(0,0,0,0.32)";
+      context.beginPath();
+      for (let i = 0; i < current.count; i++) {
+        const at = i * 4;
+        const z = old[at + 2] + (points[at + 2] - old[at + 2]) * blend;
+        if (z < 0.0005) continue;
+        const x = plate.x + (old[at] + (points[at] - old[at]) * blend) * plate.side;
+        const y = plate.y + (old[at + 1] + (points[at + 1] - old[at + 1]) * blend) * plate.side;
+        const r = Math.max(0.35, points[at + 3] * plate.side * 1.2);
+        context.moveTo(x + r, y); context.ellipse(x, y, r, r * 0.65, 0, 0, Math.PI * 2);
+      }
+      context.fill();
+      for (let color = 0; color < colors.length; color++) {
+        context.fillStyle = colors[color];
         context.beginPath();
-        for (const grain of grains) {
-          if (grain.color !== color) continue;
-          const x = plate.x + grain.x * plate.side;
-          const y = plate.y + grain.y * plate.side;
-          const radius = grain.size * (coarse.matches ? 0.85 : 1);
-          context.moveTo(x + radius, y);
-          context.arc(x, y, radius, 0, Math.PI * 2);
+        for (let i = color; i < current.count; i += 4) {
+          const at = i * 4;
+          const x = plate.x + (old[at] + (points[at] - old[at]) * blend) * plate.side;
+          const z = old[at + 2] + (points[at + 2] - old[at + 2]) * blend;
+          const y = plate.y + (old[at + 1] + (points[at + 1] - old[at + 1]) * blend) * plate.side - z * plate.side * 1.6;
+          const r = Math.max(0.35, points[at + 3] * plate.side * (1 + Math.min(z * 4, 0.18)));
+          context.moveTo(x + r, y); context.arc(x, y, r, 0, Math.PI * 2);
         }
         context.fill();
       }
-      context.globalAlpha = 1;
+      context.restore();
     }
-    context.restore();
-    const ex = plate.x + current.exciter.x * plate.side;
-    const ey = plate.y + current.exciter.y * plate.side;
-    context.strokeStyle = "rgba(160,195,209,0.7)";
-    context.lineWidth = 1;
-    context.beginPath();
-    context.arc(ex, ey, dragging ? 11 : 8, 0, Math.PI * 2);
+    const ex = plate.x + state().exciter.x * plate.side;
+    const ey = plate.y + state().exciter.y * plate.side;
+    context.strokeStyle = "rgba(160,195,209,0.7)"; context.lineWidth = 1;
+    context.beginPath(); context.arc(ex, ey, dragging ? 11 : 8, 0, Math.PI * 2);
     context.moveTo(ex - 14, ey); context.lineTo(ex - 10, ey);
     context.moveTo(ex + 10, ey); context.lineTo(ex + 14, ey);
     context.moveTo(ex, ey - 14); context.lineTo(ex, ey - 10);
-    context.moveTo(ex, ey + 10); context.lineTo(ex, ey + 14);
-    context.stroke();
-    context.fillStyle = "#b2d2dc";
-    context.beginPath(); context.arc(ex, ey, 2, 0, Math.PI * 2); context.fill();
+    context.moveTo(ex, ey + 10); context.lineTo(ex, ey + 14); context.stroke();
+    context.fillStyle = "#b2d2dc"; context.beginPath(); context.arc(ex, ey, 2, 0, Math.PI * 2); context.fill();
     paintCount++;
     dirty = false;
   }
-
   function tick(now) {
     frame = 0;
-    if (hidden) return;
+    if (hidden || disposed) return;
+    const dt = lastTime ? Math.min((now - lastTime) / 1000, 0.05) : 1 / 30;
     lastTime = now;
-    if (now - previousPaint >= 1000 / 30 - 1) {
-      const dt = previousPaint ? Math.min((now - previousPaint) / 1000, 0.05) : 1 / 30;
-      previousPaint = now;
-      const current = state();
-      if (!current.frozen && !reducedMotion.matches) {
-        const rebuilt = field.update(current, dt);
-        const moving = field.activity > 0.0001 || current.playing && current.drive > 0;
-        if (moving) {
-          // The physical forcing remains at audio frequency; the common visible
-          // carrier is deliberately slowed so the displacement can be read.
-          phase = (phase + dt * 2.4 * (0.7 + current.frequency / 1400)) % (Math.PI * 2);
-          moveGrains(dt, field.activity);
-          dirty = true;
-        }
-        if (rebuilt) dirty = true;
-      }
-      if (dirty) paint();
+    // Only parameter changes rebuild the reference field. Playback never gives lines a carrier animation.
+    if (field.update(state(), dt)) referenceDirty = dirty = true;
+    if (fallback && !reducedMotion.matches) {
+      fallbackAccumulator = Math.min(fallbackAccumulator + dt, 0.05);
+      const start = performance.now();
+      while (fallbackAccumulator >= 1 / 120) { fallback.step(1 / 120, field, state()); fallbackAccumulator -= 1 / 120; }
+      snapshotFallback(performance.now() - start);
     }
+    const interval = coarse.matches || (current?.count || 0) > 10000 ? 1000 / 30 : 1000 / 60;
+    const interpolating = latestStats.moving && state().view !== "lines" && now - arrival < frameInterval;
+    if (now - lastPaint >= interval - 1 && (dirty || interpolating)) { paint(now); lastPaint = now; }
     frame = requestAnimationFrame(tick);
   }
-
   function onChange() {
-    syncGrainCount();
-    const current = state();
-    const key = [current.frequency, current.damping, current.exciter.x, current.exciter.y].join("/");
-    if (!initialized || reducedMotion.matches || !current.playing && field.activity === 0 && key !== parameterKey) {
-      preview();
-      initialized = true;
-    }
-    parameterKey = key;
-    dirty = true;
+    syncPhysics();
+    if (reducedMotion.matches || field.activity === 0 && !state().playing) field.update(state(), 1 / 30, true);
+    referenceDirty = dirty = true;
   }
   function scatter() {
-    createGrains();
+    worker?.postMessage({ type: "scatter" });
+    if (fallback) { fallback.scatter(); snapshotFallback(); }
     dirty = true;
   }
   function point(event) {
@@ -239,77 +221,60 @@
   }
   function moveExciter(event) {
     const position = point(event);
-    state().setExciter?.(position.x, position.y);
+    state().setExciter(position.x, position.y);
     dirty = true;
   }
   canvas.style.touchAction = "pan-y";
-  canvas.addEventListener("pointerdown", (event) => {
+  canvas.addEventListener("pointerdown", event => {
     if (event.button !== 0) return;
     pointerStart = { id: event.pointerId, x: event.clientX, y: event.clientY, moved: false };
-    const position = point(event);
-    const distance = Math.hypot(position.x - state().exciter.x, position.y - state().exciter.y) * plate.side;
-    dragging = event.pointerType !== "touch" || distance < 30;
-    if (dragging) {
-      canvas.setPointerCapture(event.pointerId);
-      if (event.pointerType !== "touch") moveExciter(event);
-    }
+    const p = point(event);
+    dragging = event.pointerType !== "touch" || Math.hypot(p.x - state().exciter.x, p.y - state().exciter.y) * plate.side < 30;
+    if (dragging) { canvas.setPointerCapture(event.pointerId); if (event.pointerType !== "touch") moveExciter(event); }
     dirty = true;
   });
-  canvas.addEventListener("pointermove", (event) => {
-    if (!pointerStart || pointerStart.id !== event.pointerId) return;
+  canvas.addEventListener("pointermove", event => {
+    if (pointerStart?.id !== event.pointerId) return;
     pointerStart.moved ||= Math.hypot(event.clientX - pointerStart.x, event.clientY - pointerStart.y) > 7;
     if (dragging) moveExciter(event);
   });
-  canvas.addEventListener("pointerup", (event) => {
+  canvas.addEventListener("pointerup", event => {
     if (pointerStart?.id !== event.pointerId) return;
     if (!pointerStart.moved) moveExciter(event);
-    pointerStart = null;
-    dragging = false;
+    pointerStart = null; dragging = false;
     if (canvas.hasPointerCapture(event.pointerId)) canvas.releasePointerCapture(event.pointerId);
     dirty = true;
   });
   canvas.addEventListener("pointercancel", () => { pointerStart = null; dragging = false; dirty = true; });
-  canvas.addEventListener("keydown", (event) => {
+  canvas.addEventListener("keydown", event => {
     const step = event.shiftKey ? 0.05 : 0.01;
     const directions = { ArrowLeft: [-step, 0], ArrowRight: [step, 0], ArrowUp: [0, -step], ArrowDown: [0, step] };
-    const direction = directions[event.key];
-    if (!direction) return;
-    event.preventDefault();
-    state().setExciter?.(state().exciter.x + direction[0], state().exciter.y + direction[1]);
-    dirty = true;
+    const d = directions[event.key];
+    if (d) { event.preventDefault(); state().setExciter(state().exciter.x + d[0], state().exciter.y + d[1]); }
   });
+  function visibility() {
+    hidden = document.hidden;
+    worker?.postMessage({ type: "visibility", visible: !hidden });
+    if (hidden) { cancelAnimationFrame(frame); frame = 0; }
+    else if (!frame && !disposed) { lastTime = 0; fallbackAccumulator = 0; dirty = true; frame = requestAnimationFrame(tick); }
+  }
   window.addEventListener("resonance-change", onChange);
   window.addEventListener("resonance-scatter", scatter);
   reducedMotion.addEventListener("change", onChange);
-  document.addEventListener("visibilitychange", () => {
-    hidden = document.hidden;
-    if (hidden && frame) { cancelAnimationFrame(frame); frame = 0; }
-    if (!hidden && !frame) { lastTime = 0; previousPaint = 0; dirty = true; frame = requestAnimationFrame(tick); }
-  });
-  const observer = new ResizeObserver(resize);
-  observer.observe(host);
-  window.addEventListener("pagehide", () => { hidden = true; if (frame) cancelAnimationFrame(frame); frame = 0; });
+  document.addEventListener("visibilitychange", visibility);
+  new ResizeObserver(resize).observe(host);
+  window.addEventListener("pagehide", () => { disposed = true; cancelAnimationFrame(frame); worker?.terminate(); worker = null; fallback = null; previous = current = null; latestStats = {}; });
   window.addEventListener("pageshow", () => {
-    hidden = document.hidden;
-    if (!hidden && !frame) { lastTime = 0; previousPaint = 0; dirty = true; frame = requestAnimationFrame(tick); }
+    if (!disposed) return;
+    disposed = false; hidden = document.hidden; lastPayload = "";
+    startPhysics(); dirty = true; lastTime = 0; frame = requestAnimationFrame(tick);
   });
-  function grainDiagnostics() {
-    let energy = 0, speed = 0, edgeCount = 0;
-    for (const grain of grains) {
-      field.sample(grain.x, grain.y, sample);
-      energy += sample.energy;
-      speed += Math.hypot(grain.vx, grain.vy);
-      if (grain.x < 0.03 || grain.x > 0.97 || grain.y < 0.03 || grain.y > 0.97) edgeCount++;
-    }
-    return { meanGrainEnergy: grains.length ? energy / grains.length : 0,
-      meanGrainSpeed: grains.length ? speed / grains.length : 0,
-      edgeFraction: grains.length ? edgeCount / grains.length : 0 };
-  }
   window.ResonanceVisual = {
     field,
-    diagnostics: () => ({ ...field.diagnostics(), ...grainDiagnostics(), grainCount: grains.length, paintCount, phase, width, height, plate: { ...plate }, reducedMotion: reducedMotion.matches, grains: grains.slice(0, 8).map(({ x, y }) => ({ x, y })) })
+    diagnostics: () => ({ ...field.diagnostics(), ...latestStats, worker: Boolean(worker), grainCount: current?.count || 0,
+      paintCount, referencePaintCount, width, height, plate: { ...plate }, reducedMotion: reducedMotion.matches,
+      grains: Array.from({ length: Math.min(8, current?.count || 0) }, (_, i) => ({ x: current.points[i * 4], y: current.points[i * 4 + 1], z: current.points[i * 4 + 2], radius: current.points[i * 4 + 3] })) })
   };
-  resize();
-  onChange();
+  resize(); field.update(state(), 1 / 30, true); startPhysics();
   frame = requestAnimationFrame(tick);
 })();
