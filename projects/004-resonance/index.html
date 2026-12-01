@@ -13,35 +13,76 @@
 </head>
 <body>
   <main class="instrument">
-    <div class="instrument-header">
+    <div class="toolbar">
       <label class="view-control" for="view">View<select id="view"><option value="both">Grains + lines</option><option value="lines">Lines</option><option value="grains" selected>Grains</option></select></label>
+      <div class="transport" aria-label="Playback controls">
+        <button id="start" class="primary" type="button" disabled>Start</button>
+        <button id="stop" type="button" disabled>Stop</button>
+        <button id="sweep" type="button" aria-pressed="false">Sweep</button>
+        <button id="reset" type="button">Scatter</button>
+      </div>
       <span id="status" role="status" aria-live="polite">Loading…</span>
     </div>
-    <div class="transport" aria-label="Playback controls">
-      <button id="start" class="primary" type="button" disabled>Start</button>
-      <button id="stop" type="button" disabled>Stop</button>
-      <button id="sweep" type="button" aria-pressed="false">Sweep</button>
-      <button id="reset" type="button">Scatter</button>
+    <div class="instrument-body">
+      <div class="visual-panel">
+        <div id="sketch"><canvas id="field" tabindex="0" role="img" aria-label="Resonant plate. Drag to move the exciter, or use the arrow keys while this field is focused."></canvas></div>
+        <div class="field-caption"><span>Idealized plate</span><span id="exciter-position">Drag the exciter</span></div>
+      </div>
+      <section class="controls" aria-label="Resonance controls">
+        <div class="control"><div class="control-heading"><label for="frequency">Frequency</label><output id="frequency-value" for="frequency">220 Hz</output></div><input id="frequency" type="range" min="55" max="1000" step="0.1" value="220"></div>
+        <div class="control"><div class="control-heading"><label for="drive">Drive</label><output id="drive-value" for="drive">50%</output></div><input id="drive" type="range" min="0" max="1" step="0.01" value="0.5"></div>
+        <div class="control"><div class="control-heading"><label for="damping">Damping</label><output id="damping-value" for="damping">35%</output></div><input id="damping" type="range" min="0" max="1" step="0.01" value="0.35"></div>
+        <div class="control"><div class="control-heading"><label for="gain">Level</label><output id="gain-value" for="gain">0.035</output></div><input id="gain" type="range" min="0" max="0.12" step="0.001" value="0.035"></div>
+        <div class="control grain-control"><div class="control-heading"><label for="grains">Grains</label><output id="grains-value" for="grains">12,000</output></div><input id="grains" type="range" min="0" max="20000" step="500" value="12000" aria-describedby="grain-limit"><p id="grain-limit" class="control-note" hidden></p></div>
+        <div class="control grain-size-control"><div class="control-heading"><label for="grain-size">Grain size</label><output id="grain-size-value" for="grain-size">1.0×</output></div><input id="grain-size" type="range" min="0.5" max="4" step="0.1" value="1"></div>
+      </section>
     </div>
-    <div id="sketch"><canvas id="field" tabindex="0" role="img" aria-label="Resonant plate. Drag to move the exciter, or use the arrow keys while this field is focused."></canvas></div>
-    <div class="field-caption"><span>Idealized plate · bouncing grains</span><span id="exciter-position">Drag the exciter</span></div>
-    <section class="controls" aria-label="Resonance controls">
-      <div class="control"><div class="control-heading"><label for="frequency">Frequency</label><output id="frequency-value" for="frequency">220 Hz</output></div><input id="frequency" type="range" min="55" max="1000" step="0.1" value="220"></div>
-      <div class="control"><div class="control-heading"><label for="drive">Drive</label><output id="drive-value" for="drive">50%</output></div><input id="drive" type="range" min="0" max="1" step="0.01" value="0.5"></div>
-      <div class="control"><div class="control-heading"><label for="damping">Damping</label><output id="damping-value" for="damping">35%</output></div><input id="damping" type="range" min="0" max="1" step="0.01" value="0.35"></div>
-      <div class="control"><div class="control-heading"><label for="gain">Level</label><output id="gain-value" for="gain">0.035</output></div><input id="gain" type="range" min="0" max="0.12" step="0.001" value="0.035"></div>
-      <div class="control grain-control"><div class="control-heading"><label for="grains">Grains</label><output id="grains-value" for="grains">12,000</output></div><input id="grains" type="range" min="0" max="20000" step="500" value="12000" aria-describedby="grain-limit"><p id="grain-limit" class="control-note" hidden></p></div>
-      <div class="control grain-size-control"><div class="control-heading"><label for="grain-size">Grain size</label><output id="grain-size-value" for="grain-size">1.0×</output></div><input id="grain-size" type="range" min="0.5" max="4" step="0.1" value="1"></div>
-    </section>
     <p id="error" class="error" role="alert" hidden></p>
     <noscript><p>Enable JavaScript to use this project.</p></noscript>
   </main>
   <script>
     (() => {
       const main = document.querySelector("main");
-      const reportHeight = () => parent.postMessage({ type: "playground:height", height: Math.ceil(main.getBoundingClientRect().height) }, location.protocol === "file:" ? "*" : location.origin);
-      new ResizeObserver(reportHeight).observe(main);
-      window.addEventListener("load", reportHeight);
+      const toolbar = document.querySelector(".toolbar");
+      const body = document.querySelector(".instrument-body");
+      const controls = document.querySelector(".controls");
+      const visual = document.querySelector(".visual-panel");
+      const caption = document.querySelector(".field-caption");
+      const sketch = document.getElementById("sketch");
+      const error = document.getElementById("error");
+      const embedded = parent !== window;
+      let budget = embedded ? 640 : innerHeight;
+      let pending = 0;
+      function layout() {
+        pending = 0;
+        const style = getComputedStyle(main);
+        const bodyStyle = getComputedStyle(body);
+        const gap = parseFloat(style.rowGap) || 0;
+        const padding = (parseFloat(style.paddingTop) || 0) + (parseFloat(style.paddingBottom) || 0);
+        const visualMin = (parseFloat(getComputedStyle(sketch).minHeight) || 200) + caption.getBoundingClientRect().height + (parseFloat(getComputedStyle(visual).rowGap) || 0);
+        const controlsMin = controls.getBoundingClientRect().height;
+        const contentMin = bodyStyle.display === "grid" ? Math.max(visualMin, controlsMin) : visualMin + controlsMin + (parseFloat(bodyStyle.rowGap) || 0);
+        const errorHeight = error.hidden ? 0 : error.getBoundingClientRect().height + gap;
+        const height = Math.ceil(Math.max(budget, padding + toolbar.getBoundingClientRect().height + gap + contentMin + errorHeight));
+        if (main.style.height !== `${height}px`) main.style.height = `${height}px`;
+        parent.postMessage({ type: "playground:height", height }, location.protocol === "file:" ? "*" : location.origin);
+      }
+      function schedule() { if (!pending) pending = requestAnimationFrame(layout); }
+      function setBudget(height) {
+        budget = Math.max(180, Math.min(3000, height));
+        document.documentElement.style.setProperty("--available-height", `${budget}px`);
+        document.documentElement.dataset.short = String(budget < 480);
+        schedule();
+      }
+      window.addEventListener("message", event => {
+        if (event.source !== parent || event.origin !== location.origin) return;
+        if (event.data?.type === "playground:viewport" && Number.isFinite(event.data.height)) setBudget(event.data.height);
+      });
+      const observer = new ResizeObserver(schedule);
+      for (const element of [main, toolbar, controls, caption, error]) observer.observe(element);
+      window.addEventListener("resize", () => { if (!embedded) setBudget(innerHeight); else schedule(); });
+      window.addEventListener("load", schedule);
+      setBudget(budget);
     })();
   </script>
 </body>

@@ -35,7 +35,8 @@
     ui.stop.disabled = !active || !session;
     ui.sweep.disabled = !active || !state.playing;
     ui.sweep.setAttribute("aria-pressed", String(state.sweeping));
-    ui.sweep.textContent = state.sweeping ? "Pause sweep" : "Sweep";
+    ui.sweep.textContent = "Sweep";
+    ui.sweep.setAttribute("aria-label", state.sweeping ? "Pause frequency sweep" : "Start frequency sweep");
     ui.frequency.value = state.frequency;
     ui["frequency-value"].textContent = `${state.frequency.toFixed(1)} Hz`;
     ui["drive-value"].textContent = `${Math.round(state.drive * 100)}%`;

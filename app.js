@@ -34,6 +34,9 @@
   const stage = document.getElementById("project-stage");
   const stageWrap = document.querySelector(".stage-wrap");
   let activeId = null;
+  let childHeight = 0;
+  let viewportBudget = 0;
+  let sentBudget = "";
 
   for (const project of projects) {
     const link = document.createElement("a");
@@ -65,8 +68,10 @@
     if (id !== project.id) window.history.replaceState(null, "", `#${project.id}`);
     if (activeId === project.id) return;
     activeId = project.id;
+    childHeight = 0; viewportBudget = 0; sentBudget = "";
     document.body.dataset.project = project.id;
     stageWrap.style.height = "";
+    childHeight = 0; viewportBudget = 0; sentBudget = "";
     document.title = `Creative Playground — ${project.id} ${project.title}`;
     document.getElementById("project-number").textContent = project.id;
     document.getElementById("project-title").textContent = project.title;
@@ -77,17 +82,41 @@
       else link.removeAttribute("aria-current");
     }
     revealCurrentProject();
+    updateViewportBudget(true);
+  }
+
+  function applyStageHeight() {
+    const height = Math.max(viewportBudget, childHeight);
+    if (height && Math.abs(stageWrap.getBoundingClientRect().height - height) > 1) stageWrap.style.height = `${height}px`;
+  }
+
+  function updateViewportBudget(force = false) {
+    if (activeId !== "004") return;
+    const bounds = stageWrap.getBoundingClientRect();
+    const bottomPadding = parseFloat(getComputedStyle(stageWrap.parentElement).paddingBottom) || 0;
+    // Document position stays stable when the page scrolls on short screens.
+    viewportBudget = Math.max(180, Math.min(3000, Math.floor(window.innerHeight - (bounds.top + window.scrollY) - bottomPadding)));
+    applyStageHeight();
+    const width = Math.floor(bounds.width);
+    const key = `${viewportBudget}/${width}`;
+    if (force || key !== sentBudget) {
+      sentBudget = key;
+      stage.contentWindow?.postMessage({ type: "playground:viewport", height: viewportBudget, width }, location.protocol === "file:" ? "*" : location.origin);
+    }
   }
 
   window.addEventListener("message", (event) => {
     if (!["003", "004"].includes(activeId) || event.source !== stage.contentWindow || event.origin !== window.location.origin) return;
     const message = event.data;
     if (message?.type !== "playground:height" || !Number.isFinite(message.height)) return;
-    const height = Math.max(360, Math.min(3000, Math.ceil(message.height)));
-    if (Math.abs(stageWrap.getBoundingClientRect().height - height) > 1) stageWrap.style.height = `${height}px`;
+    childHeight = Math.max(activeId === "004" ? 180 : 360, Math.min(3000, Math.ceil(message.height)));
+    if (activeId === "004") updateViewportBudget();
+    else if (Math.abs(stageWrap.getBoundingClientRect().height - childHeight) > 1) stageWrap.style.height = `${childHeight}px`;
   });
 
-  window.addEventListener("resize", revealCurrentProject);
+  stage.addEventListener("load", () => updateViewportBudget(true));
+  new ResizeObserver(() => updateViewportBudget()).observe(stageWrap);
+  window.addEventListener("resize", () => { revealCurrentProject(); updateViewportBudget(); });
   window.addEventListener("hashchange", selectProject);
   selectProject();
 })();

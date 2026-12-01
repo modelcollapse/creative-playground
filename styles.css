@@ -25,3 +25,27 @@ h1 { margin: 0; font-size: 28px; line-height: 1.2; font-weight: 500; letter-spac
 }
 
 body[data-project="003"] .stage-wrap, body[data-project="004"] .stage-wrap { flex: none; height: 760px; min-height: 0; }
+
+/* 004 keeps the instrument prominent while leaving room for its controls. */
+body[data-project="004"] .workspace { padding: 18px 20px; }
+body[data-project="004"] .project-header { gap: 14px; margin-bottom: 12px; }
+body[data-project="004"] h1 { font-size: 24px; }
+body[data-project="004"] .stage-wrap { height: calc(100dvh - 77px); }
+@media (max-width: 600px), (max-width: 900px) and (pointer: coarse) {
+  body[data-project="004"] .sidebar { padding: 8px 12px; }
+  body[data-project="004"] .wordmark { margin-bottom: 5px; font-size: 18px; }
+  body[data-project="004"] #project-menu { gap: 4px; }
+  body[data-project="004"] .project-link { gap: 8px; padding: 10px; font-size: 14px; }
+  body[data-project="004"] .workspace { padding: 10px 12px; }
+  body[data-project="004"] .project-header { gap: 12px; margin-bottom: 8px; }
+  body[data-project="004"] h1 { font-size: 22px; }
+  body[data-project="004"] .stage-wrap { height: calc(100dvh - 142px); }
+}
+@media (max-width: 900px) and (pointer: coarse) and (orientation: landscape) {
+  body[data-project="004"] .sidebar { display: flex; align-items: center; gap: 12px; padding: 6px 12px; }
+  body[data-project="004"] .wordmark { flex: 0 0 150px; margin: 0; font-size: 16px; line-height: 18px; }
+  body[data-project="004"] #project-menu { flex: 1 1 auto; min-width: 0; }
+  body[data-project="004"] .project-header { display: none; }
+  body[data-project="004"] .workspace { padding: 8px 12px; }
+  body[data-project="004"] .stage-wrap { height: calc(100dvh - 73px); }
+}
