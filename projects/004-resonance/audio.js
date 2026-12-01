@@ -1,11 +1,12 @@
 (() => {
   "use strict";
   const ui = Object.fromEntries([
-    "start", "stop", "sweep", "reset", "status", "error", "view", "frequency", "drive", "damping", "gain",
-    "frequency-value", "drive-value", "damping-value", "gain-value", "exciter-position"
+    "start", "stop", "sweep", "reset", "status", "error", "view", "frequency", "drive", "damping", "gain", "grains",
+    "frequency-value", "drive-value", "damping-value", "gain-value", "grains-value", "exciter-position"
   ].map(id => [id, document.getElementById(id)]));
   const state = window.Resonance = {
     frequency: 220, drive: 0.5, damping: 0.35, level: 0.035,
+    grainCount: matchMedia("(pointer: coarse)").matches || innerWidth < 520 ? 5000 : 12000,
     exciter: { x: 0.37, y: 0.43 }, view: "both", playing: false,
     frozen: false, sweeping: false, audio: null
   };
@@ -37,6 +38,8 @@
     ui["drive-value"].textContent = `${Math.round(state.drive * 100)}%`;
     ui["damping-value"].textContent = `${Math.round(state.damping * 100)}%`;
     ui["gain-value"].textContent = `${Math.round(state.level / 0.12 * 100)}%`;
+    ui.grains.value = state.grainCount;
+    ui["grains-value"].textContent = state.grainCount.toLocaleString("en-US");
   }
   state.setExciter = (x, y) => {
     if (!Number.isFinite(x) || !Number.isFinite(y)) return;
@@ -205,6 +208,10 @@
       apply(); sync(); changed();
     });
   }
+  ui.grains.addEventListener("input", () => {
+    state.grainCount = Math.max(0, Math.min(20000, Math.round(Number(ui.grains.value) / 500) * 500));
+    sync(); changed();
+  });
   ui.view.addEventListener("change", () => { state.view = ui.view.value; changed(); });
   ui.reset.addEventListener("click", () => window.dispatchEvent(new Event("resonance-scatter")));
   document.addEventListener("visibilitychange", () => { if (document.hidden) stop(); });

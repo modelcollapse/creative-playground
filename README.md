@@ -10,7 +10,7 @@ Double-click `Start.command` to run locally. Select a project from the left menu
 - `001-sound-test`: RNBO tone. Editable Max patch: `projects/001-sound-test/source/sound-test.maxpat`.
 - `002-sound-lines`: the line sketch reacts to the same RNBO tone, using its real waveform, level, and pitch. Its export is `projects/002-sound-lines/patch.export.json`.
 - `003-relationships`: two RNBO tones reveal frequency ratios, phase, and beats. Editable Max patch: `projects/003-relationships/source/relationships.maxpat`.
-- `004-resonance`: a pure RNBO tone excites an idealized square plate, with contour lines and grains. Drag the exciter or use arrow keys; Shift + arrows moves further. Grain motion approximates migration toward low-vibration regions; visible oscillation runs in slow motion. Editable Max tone source: `projects/004-resonance/source/resonance.maxpat`.
+- `004-resonance`: a pure RNBO tone excites an idealized square plate, with contour lines and grains. Drag the exciter or use arrow keys; Shift + arrows moves further. The Grains slider sets 0–20,000 particles without resetting the existing pattern. Grain motion approximates migration toward low-vibration regions; it does not model individual bouncing grains or collisions. Grains hold their positions during silent parameter changes. Visible oscillation runs in slow motion. Editable Max tone source: `projects/004-resonance/source/resonance.maxpat`.
 
 After editing the Max patch, use **RNBO → Web Export** where that project’s `patch.export.json` is stored, with filename `patch.export.json`. Refresh the website after publishing the updated export.
 

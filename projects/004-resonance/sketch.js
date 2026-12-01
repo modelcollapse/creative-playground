@@ -26,9 +26,22 @@
   const grainColors = ["#f1c8a0", "#d99766", "#ffd9b1", "#bc794f"];
   const random = () => { seed = (Math.imul(seed, 1664525) + 1013904223) | 0; return (seed >>> 0) / 4294967296; };
 
+  function requestedGrainCount() {
+    const value = Number(state().grainCount);
+    const fallback = coarse.matches || width < 520 ? 5000 : 12000;
+    return clamp(Math.round((Number.isFinite(value) ? value : fallback) / 500) * 500, 0, 20000);
+  }
+  function newGrain(index) {
+    return { x: 0.012 + random() * 0.976, y: 0.012 + random() * 0.976, vx: 0, vy: 0,
+      phase: random() * Math.PI * 2, speed: 7 + random() * 8, color: index % 4, size: 0.55 + random() * 0.6 };
+  }
   function createGrains() {
-    const count = coarse.matches || width < 520 ? 5000 : 12000;
-    grains = Array.from({ length: count }, (_, index) => ({ x: 0.012 + random() * 0.976, y: 0.012 + random() * 0.976, vx: 0, vy: 0, phase: random() * Math.PI * 2, speed: 7 + random() * 8, color: index % 4, size: 0.55 + random() * 0.6 }));
+    grains = Array.from({ length: requestedGrainCount() }, (_, index) => newGrain(index));
+  }
+  function syncGrainCount() {
+    const count = requestedGrainCount();
+    if (count < grains.length) grains.length = count;
+    while (grains.length < count) grains.push(newGrain(grains.length));
   }
 
   function resize() {
@@ -47,7 +60,7 @@
     dirty = true;
   }
 
-  function moveGrains(dt, activity, preview = false) {
+  function moveGrains(dt, activity) {
     const damping = clamp(Number(state().damping) || 0, 0, 1);
     const drag = Math.exp(-dt * (4 + damping * 8));
     // An illustrative grain transport rule: energy-gradient drift plus local
@@ -57,7 +70,7 @@
       field.sample(grain.x, grain.y, sample);
       const gradient = Math.hypot(sample.gradientX, sample.gradientY);
       const forceScale = activity * 2.6 / (0.45 + gradient);
-      const agitation = preview ? 0 : (0.045 + Math.sqrt(sample.energy) * 0.12) * activity;
+      const agitation = (0.045 + Math.sqrt(sample.energy) * 0.12) * activity;
       const clock = phase * grain.speed + grain.phase;
       grain.vx = (grain.vx - sample.gradientX * forceScale * dt + Math.cos(clock) * agitation * dt) * drag;
       grain.vy = (grain.vy - sample.gradientY * forceScale * dt + Math.sin(clock * 1.17) * agitation * dt) * drag;
@@ -65,16 +78,18 @@
       if (speed > 0.3) { grain.vx *= 0.3 / speed; grain.vy *= 0.3 / speed; }
       grain.x += grain.vx * dt;
       grain.y += grain.vy * dt;
-      if (grain.x < 0.009 || grain.x > 0.991) { grain.x = clamp(grain.x, 0.009, 0.991); grain.vx *= -0.25; }
-      if (grain.y < 0.009 || grain.y > 0.991) { grain.y = clamp(grain.y, 0.009, 0.991); grain.vy *= -0.25; }
+      // Reflect overshoot rather than clamping grains onto an identical rim.
+      if (grain.x < 0.009) { grain.x = 0.018 - grain.x; grain.vx = Math.abs(grain.vx) * 0.25; }
+      else if (grain.x > 0.991) { grain.x = 1.982 - grain.x; grain.vx = -Math.abs(grain.vx) * 0.25; }
+      if (grain.y < 0.009) { grain.y = 0.018 - grain.y; grain.vy = Math.abs(grain.vy) * 0.25; }
+      else if (grain.y > 0.991) { grain.y = 1.982 - grain.y; grain.vy = -Math.abs(grain.vy) * 0.25; }
     }
   }
 
   function preview() {
+    // Silent parameter edits update the field only. Grains retain their positions;
+    // pattern formation happens under excitation rather than a hidden warm-up.
     field.update(state(), 0.033, true);
-    createGrains();
-    for (let index = 0; index < 24; index++) moveGrains(0.035, 0.72, true);
-    for (const grain of grains) { grain.vx = 0; grain.vy = 0; }
     dirty = true;
   }
 
@@ -204,6 +219,7 @@
   }
 
   function onChange() {
+    syncGrainCount();
     const current = state();
     const key = [current.frequency, current.damping, current.exciter.x, current.exciter.y].join("/");
     if (!initialized || reducedMotion.matches || !current.playing && field.activity === 0 && key !== parameterKey) {
@@ -277,9 +293,21 @@
     hidden = document.hidden;
     if (!hidden && !frame) { lastTime = 0; previousPaint = 0; dirty = true; frame = requestAnimationFrame(tick); }
   });
+  function grainDiagnostics() {
+    let energy = 0, speed = 0, edgeCount = 0;
+    for (const grain of grains) {
+      field.sample(grain.x, grain.y, sample);
+      energy += sample.energy;
+      speed += Math.hypot(grain.vx, grain.vy);
+      if (grain.x < 0.03 || grain.x > 0.97 || grain.y < 0.03 || grain.y > 0.97) edgeCount++;
+    }
+    return { meanGrainEnergy: grains.length ? energy / grains.length : 0,
+      meanGrainSpeed: grains.length ? speed / grains.length : 0,
+      edgeFraction: grains.length ? edgeCount / grains.length : 0 };
+  }
   window.ResonanceVisual = {
     field,
-    diagnostics: () => ({ ...field.diagnostics(), grainCount: grains.length, paintCount, phase, width, height, plate: { ...plate }, reducedMotion: reducedMotion.matches, grains: grains.slice(0, 8).map(({ x, y }) => ({ x, y })) })
+    diagnostics: () => ({ ...field.diagnostics(), ...grainDiagnostics(), grainCount: grains.length, paintCount, phase, width, height, plate: { ...plate }, reducedMotion: reducedMotion.matches, grains: grains.slice(0, 8).map(({ x, y }) => ({ x, y })) })
   };
   resize();
   onChange();
