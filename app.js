@@ -22,6 +22,11 @@
       id: "003",
       title: "Relationships",
       path: "projects/003-relationships/index.html"
+    },
+    {
+      id: "004",
+      title: "Resonance",
+      path: "projects/004-resonance/index.html"
     }
   ];
 
@@ -75,7 +80,7 @@
   }
 
   window.addEventListener("message", (event) => {
-    if (activeId !== "003" || event.source !== stage.contentWindow || event.origin !== window.location.origin) return;
+    if (!["003", "004"].includes(activeId) || event.source !== stage.contentWindow || event.origin !== window.location.origin) return;
     const message = event.data;
     if (message?.type !== "playground:height" || !Number.isFinite(message.height)) return;
     const height = Math.max(360, Math.min(3000, Math.ceil(message.height)));

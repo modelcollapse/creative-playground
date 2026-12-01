@@ -21,6 +21,9 @@ assets = [
     "projects/003-relationships/audio.js", "projects/003-relationships/analysis-worklet.js",
     "projects/003-relationships/sketch.js", "projects/003-relationships/patch.export.json",
     "projects/003-relationships/patch.export.license",
+    "projects/004-resonance/index.html", "projects/004-resonance/style.css",
+    "projects/004-resonance/audio.js", "projects/004-resonance/field.js", "projects/004-resonance/sketch.js",
+    "projects/004-resonance/patch.export.json", "projects/004-resonance/patch.export.license",
 ]
 for asset in assets:
     if not (root / asset).is_file():

@@ -14,3 +14,4 @@ outputs/
 projects/001-sound-test/export/dependencies.json
 projects/002-sound-lines/dependencies.json
 projects/003-relationships/dependencies.json
+projects/004-resonance/dependencies.json

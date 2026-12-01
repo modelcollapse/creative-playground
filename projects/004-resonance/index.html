@@ -1,0 +1,45 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>004 — Resonance</title>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="style.css">
+  <script src="audio.js" defer></script>
+  <script src="field.js" defer></script>
+  <script src="sketch.js" defer></script>
+</head>
+<body>
+  <main class="instrument">
+    <div class="instrument-header">
+      <label class="view-control" for="view">View<select id="view"><option value="both">Grains + lines</option><option value="lines">Lines</option><option value="grains">Grains</option></select></label>
+      <span id="status" role="status" aria-live="polite">Loading…</span>
+    </div>
+    <div class="transport" aria-label="Playback controls">
+      <button id="start" class="primary" type="button" disabled>Start</button>
+      <button id="stop" type="button" disabled>Stop</button>
+      <button id="sweep" type="button" aria-pressed="false">Sweep</button>
+      <button id="reset" type="button">Scatter</button>
+    </div>
+    <div id="sketch"><canvas id="field" tabindex="0" role="img" aria-label="Resonant plate. Drag to move the exciter, or use the arrow keys while this field is focused."></canvas></div>
+    <div class="field-caption"><span>Idealized plate · slow-motion field</span><span id="exciter-position">Drag the exciter</span></div>
+    <section class="controls" aria-label="Resonance controls">
+      <div class="control"><div class="control-heading"><label for="frequency">Frequency</label><output id="frequency-value" for="frequency">220 Hz</output></div><input id="frequency" type="range" min="55" max="1000" step="0.1" value="220"></div>
+      <div class="control"><div class="control-heading"><label for="drive">Drive</label><output id="drive-value" for="drive">50%</output></div><input id="drive" type="range" min="0" max="1" step="0.01" value="0.5"></div>
+      <div class="control"><div class="control-heading"><label for="damping">Damping</label><output id="damping-value" for="damping">35%</output></div><input id="damping" type="range" min="0" max="1" step="0.01" value="0.35"></div>
+      <div class="control"><div class="control-heading"><label for="gain">Level</label><output id="gain-value" for="gain">0.035</output></div><input id="gain" type="range" min="0" max="0.12" step="0.001" value="0.035"></div>
+    </section>
+    <p id="error" class="error" role="alert" hidden></p>
+    <noscript><p>Enable JavaScript to use this project.</p></noscript>
+  </main>
+  <script>
+    (() => {
+      const main = document.querySelector("main");
+      const reportHeight = () => parent.postMessage({ type: "playground:height", height: Math.ceil(main.getBoundingClientRect().height) }, location.protocol === "file:" ? "*" : location.origin);
+      new ResizeObserver(reportHeight).observe(main);
+      window.addEventListener("load", reportHeight);
+    })();
+  </script>
+</body>
+</html>

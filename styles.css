@@ -24,4 +24,4 @@ h1 { margin: 0; font-size: 28px; line-height: 1.2; font-weight: 500; letter-spac
   .stage-wrap { height: 60dvh; flex: auto; min-height: 400px; }
 }
 
-body[data-project="003"] .stage-wrap { flex: none; height: 760px; min-height: 0; }
+body[data-project="003"] .stage-wrap, body[data-project="004"] .stage-wrap { flex: none; height: 760px; min-height: 0; }
