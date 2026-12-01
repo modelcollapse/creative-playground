@@ -7,7 +7,7 @@
   const state = window.Resonance = {
     frequency: 220, drive: 0.5, damping: 0.35, level: 0.035, grainSize: 1,
     grainCount: matchMedia("(pointer: coarse)").matches || innerWidth < 520 ? 5000 : 12000,
-    exciter: { x: 0.37, y: 0.43 }, view: "both", playing: false,
+    exciter: { x: 0.37, y: 0.43 }, view: "grains", playing: false,
     frozen: false, sweeping: false, audio: null
   };
   let prepared = null;
