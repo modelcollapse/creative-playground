@@ -9,6 +9,8 @@
   const frequencyValue = document.getElementById("frequency-value");
   const gain = document.getElementById("gain");
   const gainValue = document.getElementById("gain-value");
+  const patchURL = document.body.dataset.patch || "./export/patch.export.json";
+  const visual = document.body.hasAttribute("data-audio-visual");
   const runtimeLoads = new Map();
   let prepared = null;
   let session = null;
@@ -41,6 +43,7 @@
     try { entry.output.gain.setValueAtTime(0, entry.context.currentTime); } catch {}
     try { entry.device?.node.disconnect(); } catch {}
     try { entry.output.disconnect(); } catch {}
+    try { entry.analyser?.disconnect(); } catch {}
     if (!entry.closeRequested && entry.context.state !== "closed") {
       entry.closeRequested = true;
       entry.context.close().catch(() => {});
@@ -51,6 +54,7 @@
     const previous = session;
     session = null;
     disposeSession(previous);
+    if (visual) window.dispatchEvent(new CustomEvent("rnbo-audio", { detail: null }));
     if (announce && prepared) {
       showState("Stopped");
     }
@@ -102,16 +106,16 @@
     prepared = null;
     syncControls();
     if (window.location.protocol === "file:") {
-      showState("Open the local site", "Double-click Start.command in Creative Playground, then select 001. RNBO exports need the local web server.");
+      showState("Open the local site", "Double-click Start.command in Creative Playground, then select a sound project. RNBO exports need the local web server.");
       syncControls();
       return;
     }
     showState("Loading…");
     try {
-      const response = await fetch("./export/patch.export.json", { cache: "no-store", signal: fetchController.signal });
+      const response = await fetch(patchURL, { cache: "no-store", signal: fetchController.signal });
       if (token !== generation || !pageActive) return;
       if (response.status === 404) {
-        showState("Waiting for Max export", "Export your RNBO patch as patch.export.json into this project's export folder, then refresh the page.");
+        showState("Waiting for Max export", `Save the RNBO Web Export as ${patchURL}, then refresh the page.`);
         return;
       }
       if (!response.ok) throw new Error(`The export could not be read (HTTP ${response.status}). Check the local server and refresh the page.`);
@@ -156,8 +160,14 @@
       const context = new AudioContextClass();
       const output = context.createGain();
       output.gain.value = 0;
-      output.connect(context.destination);
-      entry = { context, output, device: null, parameters: null, closeRequested: false };
+      const analyser = visual ? context.createAnalyser() : null;
+      if (analyser) {
+        analyser.fftSize = 2048;
+        analyser.smoothingTimeConstant = 0.65;
+        output.connect(analyser);
+        analyser.connect(context.destination);
+      } else output.connect(context.destination);
+      entry = { context, output, analyser, device: null, parameters: null, closeRequested: false };
       session = entry;
       const resume = context.resume();
       showState("Starting…");
@@ -181,6 +191,7 @@
       if (!isCurrent(entry)) return;
       output.gain.setValueAtTime(0, context.currentTime);
       output.gain.linearRampToValueAtTime(1, context.currentTime + 0.04);
+      if (analyser) window.dispatchEvent(new CustomEvent("rnbo-audio", { detail: { analyser, sampleRate: context.sampleRate } }));
       showState("Playing");
     } catch (error) {
       if (entry && session !== entry) {

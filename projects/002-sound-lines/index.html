@@ -1,0 +1,29 @@
+<!doctype html>
+<html lang="en">
+<head>
+  <meta charset="utf-8">
+  <meta name="viewport" content="width=device-width, initial-scale=1">
+  <title>002 — Sound + lines</title>
+  <link rel="icon" href="../../favicon.svg" type="image/svg+xml">
+  <link rel="stylesheet" href="../001-sound-test/style.css">
+  <link rel="stylesheet" href="style.css">
+  <script src="../../vendor/p5.min.js" defer></script>
+  <script src="../001-sound-test/audio.js" defer></script>
+  <script src="sketch.js" defer></script>
+</head>
+<body data-patch="../001-sound-test/export/patch.export.json" data-audio-visual>
+  <div id="sketch" aria-label="Lines responding to the RNBO sound"></div>
+  <section class="audio-controls" aria-label="Sound controls">
+    <div class="sliders">
+      <div><div class="parameter-heading"><label for="frequency">Frequency</label><output id="frequency-value" for="frequency">220 Hz</output></div><input id="frequency" type="range" min="50" max="2000" step="1" value="220" disabled></div>
+      <div><div class="parameter-heading"><label for="gain">Level</label><output id="gain-value" for="gain">0.05</output></div><input id="gain" type="range" min="0" max="0.2" step="0.001" value="0.05" disabled></div>
+    </div>
+    <div class="control-row">
+      <div class="buttons"><button id="start" class="primary" type="button" disabled>Start sound</button><button id="stop" type="button" disabled>Stop</button></div>
+      <div class="status" role="status" aria-live="polite"><span id="status-title">Loading…</span><p id="status-detail" hidden></p></div>
+    </div>
+  </section>
+  <p id="visual-error" role="alert" hidden>The line sketch could not load. Refresh the page.</p>
+  <noscript><p>Enable JavaScript to use this project.</p></noscript>
+</body>
+</html>

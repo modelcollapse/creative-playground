@@ -12,6 +12,7 @@ assets = [
     "projects/001-sound-test/index.html", "projects/001-sound-test/style.css", "projects/001-sound-test/audio.js",
     "projects/001-sound-test/export/patch.export.json",
     "projects/001-sound-test/export/patch.export.license",
+    "projects/002-sound-lines/index.html", "projects/002-sound-lines/style.css", "projects/002-sound-lines/sketch.js",
 ]
 for asset in assets:
     if not (root / asset).is_file():

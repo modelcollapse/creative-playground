@@ -12,6 +12,11 @@
       id: "001",
       title: "Sound test",
       path: "projects/001-sound-test/index.html"
+    },
+    {
+      id: "002",
+      title: "Sound + lines",
+      path: "projects/002-sound-lines/index.html"
     }
   ];
 

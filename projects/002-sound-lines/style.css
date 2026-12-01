@@ -1,0 +1,20 @@
+body { display: block; overflow: hidden; }
+#sketch { position: absolute; inset: 0 0 170px; }
+canvas { display: block; }
+.audio-controls { position: absolute; bottom: 26px; left: 50%; transform: translateX(-50%); width: min(640px, calc(100% - 52px)); }
+.sliders { display: grid; grid-template-columns: minmax(0, 1fr) minmax(0, 1fr); gap: 30px; }
+.sliders input { margin-bottom: 10px; }
+.control-row { display: flex; align-items: center; justify-content: space-between; gap: 16px; }
+.buttons { margin: 0; flex-shrink: 0; }
+.status { margin: 0; text-align: right; }
+#status-detail { max-width: 350px; }
+#visual-error, noscript p { position: absolute; top: 40%; left: 24px; right: 24px; text-align: center; font-size: 16px; }
+@media (max-width: 500px) {
+  #sketch { bottom: 175px; }
+  .audio-controls { bottom: 18px; width: calc(100% - 36px); }
+  .sliders { gap: 18px; }
+  .parameter-heading { gap: 6px; font-size: 14px; }
+  output { font-size: 13px; }
+  .status { font-size: 13px; }
+  .control-row { flex-wrap: wrap; }
+}
