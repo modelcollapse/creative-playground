@@ -4,7 +4,7 @@
 
   // A reduced, cycle-averaged granular model. The field controls impact energy,
   // not a force attracting grains to nodes. Individual visible hops are ballistic;
-  // the audible 55–1000 Hz carrier is not sampled at the display/physics rate.
+  // the audible 22–1408 Hz carrier is not sampled at the display/physics rate.
   class ResonanceSand {
     constructor({ maxCount = 20000, seed = 104729 } = {}) {
       this.maxCount = Math.max(1, Math.min(20000, Math.round(maxCount)));

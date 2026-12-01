@@ -3,11 +3,21 @@
 
   const clamp = (value, low, high) => Math.max(low, Math.min(high, value));
   const PI = Math.PI;
+  const MODE_COUNT = 8;
+  const modes = [];
+  for (let m = 1; m <= MODE_COUNT; m++) {
+    for (let n = 1; n <= MODE_COUNT; n++) modes.push({ m, n, frequency: 11 * (m * m + n * n) });
+  }
+  const resonances = Object.freeze([...new Set(modes.map(mode => mode.frequency))].sort((a, b) => a - b));
 
   // An idealized, simply supported square plate. Its spatial modes are
   // sin(mπx) sin(nπy); modal frequencies scale with m²+n². Material constants
   // and side length are collected into this illustrative 11 Hz scale.
   class ResonanceField {
+    static get resonances() { return resonances; }
+    static get minFrequency() { return resonances[0]; }
+    static get maxFrequency() { return resonances[resonances.length - 1]; }
+
     constructor(cells = 64) {
       this.cells = cells;
       this.size = cells + 1;
@@ -16,17 +26,12 @@
       this.energy = new Float32Array(this.real.length);
       this.gradientX = new Float32Array(this.real.length);
       this.gradientY = new Float32Array(this.real.length);
-      this.axis = Array.from({ length: 9 }, (_, order) => {
+      this.axis = Array.from({ length: MODE_COUNT + 1 }, (_, order) => {
         const values = new Float32Array(this.size);
         for (let index = 0; index <= cells; index++) values[index] = Math.sin(order * PI * index / cells);
         return values;
       });
-      this.modes = [];
-      for (let m = 1; m <= 8; m++) {
-        for (let n = 1; n <= 8; n++) {
-          this.modes.push({ m, n, frequency: 11 * (m * m + n * n), real: 0, imaginary: 0, targetReal: 0, targetImaginary: 0 });
-        }
-      }
+      this.modes = modes.map(mode => ({ ...mode, real: 0, imaginary: 0, targetReal: 0, targetImaginary: 0 }));
       this.key = "";
       this.strength = 0;
       this.targetStrength = 0;
@@ -37,7 +42,7 @@
     }
 
     setParameters(state) {
-      const frequency = clamp(Number(state.frequency) || 220, 40, 1200);
+      const frequency = clamp(Number(state.frequency) || 220, ResonanceField.minFrequency, ResonanceField.maxFrequency);
       const damping = clamp(Number(state.damping) || 0, 0, 1);
       const x = clamp(Number(state.exciter?.x) || 0.37, 0.001, 0.999);
       const y = clamp(Number(state.exciter?.y) || 0.43, 0.001, 0.999);

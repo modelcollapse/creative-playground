@@ -481,7 +481,7 @@
                                         "versionId": -1093178486,
                                         "changesPatcherIO": 0
                                     },
-                                    "text": "param frequency @min 50 @max 2000 @value 220",
+                                    "text": "param frequency @min 22 @max 1408 @value 220",
                                     "varname": "frequency"
                                 }
                             },

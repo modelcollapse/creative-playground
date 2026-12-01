@@ -1,11 +1,15 @@
 (() => {
   "use strict";
+  const MIN_FREQUENCY = 22, MAX_FREQUENCY = 1408;
+  const LOG_MIN = Math.log(MIN_FREQUENCY), LOG_SPAN = Math.log(MAX_FREQUENCY / MIN_FREQUENCY);
   const ui = Object.fromEntries([
     "start", "stop", "sweep", "reset", "status", "error", "view", "frequency", "drive", "damping", "gain", "grains", "grain-size", "grain-size-value", "grain-limit",
-    "frequency-value", "drive-value", "damping-value", "gain-value", "grains-value", "exciter-position"
+    "frequency-value", "frequency-hz", "snap", "drive-value", "damping-value", "gain-value", "grains-value", "exciter-position"
   ].map(id => [id, document.getElementById(id)]));
   const state = window.Resonance = {
-    frequency: 220, drive: 0.5, damping: 0.35, level: 0.035, grainSize: 1,
+    frequency: 220, snapToResonance: false, minFrequency: MIN_FREQUENCY, maxFrequency: MAX_FREQUENCY,
+    get resonances() { return window.ResonanceField?.resonances || []; },
+    drive: 0.5, damping: 0.35, level: 0.035, grainSize: 1,
     grainCount: matchMedia("(pointer: coarse)").matches || innerWidth < 520 ? 5000 : 12000,
     exciter: { x: 0.37, y: 0.43 }, view: "grains", playing: false,
     frozen: false, sweeping: false, audio: null
@@ -30,6 +34,26 @@
   function grainLimit() {
     return Math.floor(Math.min(20000, 20000 / (state.grainSize * state.grainSize)) / 500) * 500;
   }
+  function nearestResonance(frequency) {
+    const modes = state.resonances;
+    if (!modes.length) return frequency;
+    const position = Math.log(frequency);
+    return modes.reduce((best, mode) => Math.abs(Math.log(mode) - position) < Math.abs(Math.log(best) - position) ? mode : best, modes[0]);
+  }
+  function frequencyAt(position) {
+    return MIN_FREQUENCY * Math.exp(Math.max(0, Math.min(1, position)) * LOG_SPAN);
+  }
+  function normalizeFrequency(value) {
+    const frequency = Math.max(MIN_FREQUENCY, Math.min(MAX_FREQUENCY, Number(value)));
+    return state.snapToResonance ? nearestResonance(frequency) : Math.round(frequency * 10) / 10;
+  }
+  function setFrequency(value, fine = false) {
+    if (!Number.isFinite(Number(value))) return;
+    sweepOff();
+    if (fine) state.snapToResonance = false;
+    state.frequency = normalizeFrequency(value);
+    apply(); sync(); changed();
+  }
   function sync() {
     ui.start.disabled = !active || !prepared || Boolean(session);
     ui.stop.disabled = !active || !session;
@@ -37,8 +61,13 @@
     ui.sweep.setAttribute("aria-pressed", String(state.sweeping));
     ui.sweep.textContent = "Sweep";
     ui.sweep.setAttribute("aria-label", state.sweeping ? "Pause frequency sweep" : "Start frequency sweep");
-    ui.frequency.value = state.frequency;
+    ui.frequency.value = (Math.log(state.frequency) - LOG_MIN) / LOG_SPAN;
+    ui.frequency.setAttribute("aria-valuetext", `${state.frequency.toFixed(1)} hertz`);
+    ui.frequency.setAttribute("aria-valuenow", String(state.frequency));
     ui["frequency-value"].textContent = `${state.frequency.toFixed(1)} Hz`;
+    if (document.activeElement !== ui["frequency-hz"]) ui["frequency-hz"].value = state.frequency.toFixed(1);
+    ui.snap.disabled = !active || state.resonances.length === 0;
+    ui.snap.setAttribute("aria-pressed", String(state.snapToResonance));
     ui["drive-value"].textContent = `${Math.round(state.drive * 100)}%`;
     ui["damping-value"].textContent = `${Math.round(state.damping * 100)}%`;
     ui["gain-value"].textContent = `${Math.round(state.level / 0.12 * 100)}%`;
@@ -110,11 +139,14 @@
     const dt = sweepTime ? Math.min(0.1, (now - sweepTime) / 1000) : 0;
     sweepTime = now;
     let value = sweepPosition + dt * 0.085 * sweepDirection;
-    if (value >= Math.log(1000)) { value = Math.log(1000); sweepDirection = -1; }
-    if (value <= Math.log(55)) { value = Math.log(55); sweepDirection = 1; }
-    state.frequency = Math.round(Math.exp(value) * 10) / 10;
+    if (value >= Math.log(MAX_FREQUENCY)) { value = Math.log(MAX_FREQUENCY); sweepDirection = -1; }
+    if (value <= LOG_MIN) { value = LOG_MIN; sweepDirection = 1; }
+    const nextFrequency = normalizeFrequency(Math.exp(value));
     sweepPosition = value;
-    apply(); sync(); changed();
+    if (nextFrequency !== state.frequency) {
+      state.frequency = nextFrequency;
+      apply(); sync(); changed();
+    }
     sweepFrame = requestAnimationFrame(sweep);
   }
 
@@ -144,7 +176,7 @@
       entry.frequency = entry.device.parametersById.get("frequency");
       const gain = entry.device.parametersById.get("gain");
       if (!entry.frequency || !gain || entry.device.numOutputChannels !== 2) throw new Error("The RNBO export needs frequency and gain parameters and two audio outputs.");
-      if (entry.frequency.min > 55 || entry.frequency.max < 1000 || gain.min > 0.12 || gain.max < 0.12) throw new Error("The exported parameter ranges do not cover this instrument.");
+      if (entry.frequency.min > MIN_FREQUENCY || entry.frequency.max < MAX_FREQUENCY || gain.min > 0.12 || gain.max < 0.12) throw new Error("The exported parameter ranges do not cover this instrument.");
       entry.frequency.value = state.frequency;
       gain.value = 0.12;
       entry.device.node.connect(output);
@@ -210,10 +242,46 @@
     else { state.sweeping = true; sweepTime = 0; sweepPosition = Math.log(state.frequency); sweepFrame = requestAnimationFrame(sweep); }
     sync(); changed();
   });
-  for (const [id, key] of [["frequency", "frequency"], ["drive", "drive"], ["damping", "damping"], ["gain", "level"]]) {
+  ui.frequency.addEventListener("input", () => setFrequency(frequencyAt(Number(ui.frequency.value))));
+  ui.frequency.addEventListener("keydown", event => {
+    const up = ["ArrowRight", "ArrowUp", "PageUp"].includes(event.key);
+    const down = ["ArrowLeft", "ArrowDown", "PageDown"].includes(event.key);
+    if (!up && !down && !["Home", "End"].includes(event.key)) return;
+    event.preventDefault();
+    if (event.key === "Home") { setFrequency(MIN_FREQUENCY); return; }
+    if (event.key === "End") { setFrequency(MAX_FREQUENCY); return; }
+    const direction = up ? 1 : -1;
+    if (state.snapToResonance) {
+      const modes = state.resonances;
+      const index = modes.indexOf(nearestResonance(state.frequency));
+      setFrequency(modes[Math.max(0, Math.min(modes.length - 1, index + direction))]);
+    } else setFrequency(state.frequency + direction * (event.shiftKey || event.key.startsWith("Page") ? 1 : 0.1));
+  });
+  ui["frequency-hz"].addEventListener("input", () => {
+    // Keep partial numeric edits intact while typing; apply only an in-range Hz value.
+    sweepOff(); state.snapToResonance = false;
+    const frequency = ui["frequency-hz"].valueAsNumber;
+    if (Number.isFinite(frequency) && frequency >= MIN_FREQUENCY && frequency <= MAX_FREQUENCY) setFrequency(frequency, true);
+    else sync();
+  });
+  function commitFineFrequency() {
+    const value = ui["frequency-hz"].valueAsNumber;
+    setFrequency(Number.isFinite(value) ? value : state.frequency, true);
+    ui["frequency-hz"].value = state.frequency.toFixed(1);
+  }
+  ui["frequency-hz"].addEventListener("change", commitFineFrequency);
+  ui["frequency-hz"].addEventListener("keydown", event => {
+    if (event.key === "Enter") { event.preventDefault(); commitFineFrequency(); }
+  });
+  ui.snap.addEventListener("click", () => {
+    sweepOff();
+    state.snapToResonance = !state.snapToResonance;
+    if (state.snapToResonance) state.frequency = nearestResonance(state.frequency);
+    apply(); sync(); changed();
+  });
+  for (const [id, key] of [["drive", "drive"], ["damping", "damping"], ["gain", "level"]]) {
     ui[id].addEventListener("input", () => {
       state[key] = Number(ui[id].value);
-      if (id === "frequency") sweepOff();
       apply(); sync(); changed();
     });
   }
@@ -237,5 +305,7 @@
     active = true;
     if (prepared) { status("Stopped"); sync(); } else prepare();
   });
+  window.addEventListener("load", sync);
+  document.addEventListener("DOMContentLoaded", sync, { once: true });
   sync(); prepare();
 })();
