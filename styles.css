@@ -13,12 +13,15 @@ a:focus-visible { outline: 2px solid #df481f; outline-offset: 4px; }
 h1 { margin: 0; font-size: 28px; line-height: 1.2; font-weight: 500; letter-spacing: -0.7px; }
 .stage-wrap { position: relative; flex: 1; min-height: 420px; background: #111315; border-radius: 3px; overflow: hidden; }
 #project-stage { position: absolute; inset: 0; width: 100%; height: 100%; border: 0; display: block; }
-@media (max-width: 600px) {
+@media (max-width: 600px), (max-width: 900px) and (pointer: coarse) {
   body { display: block; }
-  .sidebar { padding: 22px; border-right: 0; border-bottom: 1px solid #dedede; }
-  .wordmark { margin-bottom: 20px; }
-  #project-menu { display: flex; gap: 20px; flex-wrap: wrap; }
-  .project-link { margin: 0; gap: 10px; }
-  .workspace { padding: 24px 18px 18px; }
+  .sidebar { padding: 16px 18px; border-right: 0; border-bottom: 1px solid #dedede; }
+  .wordmark { margin-bottom: 12px; font-size: 20px; }
+  #project-menu { display: flex; gap: 8px; overflow-x: auto; scrollbar-width: thin; padding: 2px; margin: 0 -2px; }
+  .project-link { margin: 0; gap: 10px; flex: 0 0 auto; white-space: nowrap; min-height: 44px; }
+  .workspace { padding: 18px; }
+  .project-header { margin-bottom: 18px; }
   .stage-wrap { height: 60dvh; flex: auto; min-height: 400px; }
 }
+
+body[data-project="003"] .stage-wrap { flex: none; height: 760px; min-height: 0; }

@@ -2,6 +2,8 @@
 """Copy only the browser runtime assets into dist for static hosting."""
 from pathlib import Path
 import shutil
+import hashlib
+import re
 
 root = Path(__file__).resolve().parent.parent
 output = root / "dist"
@@ -15,6 +17,10 @@ assets = [
     "projects/002-sound-lines/index.html", "projects/002-sound-lines/style.css", "projects/002-sound-lines/sketch.js",
     "projects/002-sound-lines/patch.export.json",
     "projects/002-sound-lines/patch.export.license",
+    "projects/003-relationships/index.html", "projects/003-relationships/style.css",
+    "projects/003-relationships/audio.js", "projects/003-relationships/analysis-worklet.js",
+    "projects/003-relationships/sketch.js", "projects/003-relationships/patch.export.json",
+    "projects/003-relationships/patch.export.license",
 ]
 for asset in assets:
     if not (root / asset).is_file():
@@ -25,4 +31,9 @@ for asset in assets:
     target = output / asset
     target.parent.mkdir(parents=True, exist_ok=True)
     shutil.copyfile(root / asset, target)
+# A shared content version also reaches the audio worklet through audio.js.
+version = hashlib.sha256(b"".join((root / asset).read_bytes() for asset in assets)).hexdigest()[:12]
+for page in output.rglob("*.html"):
+    text = re.sub(r'\b(src|href)="([^"?]+\.(?:js|css))"', lambda match: f'{match[1]}="{match[2]}?v={version}"', page.read_text())
+    page.write_text(text)
 print(f"Prepared {len(assets)} browser assets in {output}")

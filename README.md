@@ -9,6 +9,8 @@ Double-click `Start.command` to run locally. Select a project from the left menu
 - `000-test`: p5.js sketch.
 - `001-sound-test`: RNBO tone. Editable Max patch: `projects/001-sound-test/source/sound-test.maxpat`.
 - `002-sound-lines`: the line sketch reacts to the same RNBO tone, using its real waveform, level, and pitch. Its export is `projects/002-sound-lines/patch.export.json`.
+- `003-relationships`: two RNBO tones reveal frequency ratios, phase, and beats. Editable Max patch: `projects/003-relationships/source/relationships.maxpat`.
+- `003-relationships`: two RNBO tones reveal frequency ratios, phase, and beats. Editable Max patch: `projects/003-relationships/source/relationships.maxpat`.
 
 After editing the Max patch, use **RNBO → Web Export** where that project’s `patch.export.json` is stored, with filename `patch.export.json`. Refresh the website after publishing the updated export.
 
